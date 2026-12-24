@@ -36,7 +36,7 @@ const _captureOrigTokens = (line) => {
   // strip anonymous label prefix (": foo")
   t = t.replace(/^\s*:\s*/, "");
   // label: identifier followed by colon
-  const lblM = t.match(/^\s*(\@{0,1}[a-zA-Z0-9-_]+):\s*(.*)/);
+  const lblM = t.match(/^\s*(\@{0,1}[a-zA-Z0-9-_][a-zA-Z0-9-_.]*):\s*(.*)/);
   if (lblM) {
     line._origLabel = lblM[1];
     t = lblM[2];
@@ -72,6 +72,7 @@ export const beautify = async (s, opts = {}) => {
     i = norm(i);
     let prei = await prepro(i, {
       noinclude: true,
+      keepStructs: true,
       ...opts
     });
     // Strip formatter-only keys before forwarding opts to parseLine.

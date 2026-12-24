@@ -34,7 +34,7 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
     //console.log(s, ll)
     //labels
     //format: label:
-    ll = t.match(/^\s*(\@{0,1}[a-zA-Z0-9-_]+):\s*(.*)/);
+    ll = t.match(/^\s*(\@{0,1}[a-zA-Z0-9-_][a-zA-Z0-9-_.]*):\s*(.*)/);
     //console.log(t, ll)
     if (ll) {
       s.label = ll[1].toUpperCase();
