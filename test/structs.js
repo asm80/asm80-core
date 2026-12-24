@@ -213,6 +213,12 @@ QUnit.test("defining the same struct twice is a symbol redefinition error", asyn
   assert.ok(e && /Redefine/i.test(e.error.msg), "second definition clashes on the constants");
 });
 
+QUnit.test("a struct inside a false .if block defines no constants", async (assert) => {
+  const r = await compile(`.if 0\n${SPRITE}.endif\n.if 1\n.struct Sprite\n a .byte\n.endstruct\n.endif\n`);
+  assert.equal(r.vars["SPRITE.SIZE"], 1, "only the active definition is in effect");
+  assert.strictEqual(r.vars["SPRITE.Y"], undefined, "skipped field is not defined");
+});
+
 QUnit.test("dotted names evaluate in expressions", (assert) => {
   assert.equal(Parser.evaluate("Sprite.size*8", { "SPRITE.SIZE": 4 }), 32);
   assert.equal(Parser.evaluate("A.B.C+1", { "A.B.C": 5 }), 6);
