@@ -1303,7 +1303,9 @@ export function Token(type_, index_, prio_, number_) {
           break;
         }
         if (c.toUpperCase() === c.toLowerCase() && c !== "<" && c !== ">") {
-          if ((i === this.pos && c !== "_") || (c != "_" && (c < "0" || c > "9"))) {
+          // "Struct.field": a dot inside a name, followed by a letter or underscore
+          const dotInName = c === "." && i > this.pos && /[A-Za-z_]/.test(this.expression.charAt(i + 1));
+          if (!dotInName && ((i === this.pos && c !== "_") || (c != "_" && (c < "0" || c > "9")))) {
             break;
           }
         }

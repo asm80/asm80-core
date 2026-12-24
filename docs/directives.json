@@ -176,6 +176,14 @@
     "function": "Assert - checks an expression at build time: .assert expr [, warning|error] [, \"message\"]. A false value fails the build (error, default) or reports a warning and keeps the output."
   },
   {
+    "name": ".STRUCT",
+    "function": "Struct - starts a named set of field offsets (no memory is reserved): .struct Name, then 'field .byte|.word|.dword|.ds size|.tag Other' lines, closed by .endstruct. Defines Name.field constants and Name.size."
+  },
+  {
+    "name": ".ENDSTRUCT",
+    "function": "End of struct - closes a .struct block and defines Name.size."
+  },
+  {
     "name": ".PRINT",
     "function": "Print - reports a message at build time, e.g. .print \"size\", end-start. Numbers are shown in decimal and hex. Never fails the build. Alias: .OUT."
   },

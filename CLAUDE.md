@@ -73,6 +73,10 @@ Variables object contains symbols → addresses, special variables (`_PC`, `__PR
 - `vars[label + "$$seg"]` stores a label's relocatable segment (e.g. `"BSSEG"`); EQU labels had no `$$seg` by default (fixed in equ-segment feature)
 - `expression-parser.js` token types (not exported): `TNUMBER=0, TOP1=1, TOP2=2, TVAR=3, TFUNCALL=4`; TOP2 `item.index_` is the operator string (`"+"`, `"-"`, etc.)
 
+### Structs and dotted names
+- `.struct Name` … `.endstruct` is expanded in `preprocessor.js` (helpers in `structs.js`) into ordinary `Name.field: EQU offset` lines plus `Name.size`, one source line per field, so no CPU, pass or module code knows about structs. The registry is shared with `.include`d files through the 4th argument of `prepro()`; structs inside macro bodies are not supported. The formatter calls `prepro` with `keepStructs: true` and leaves the block as written.
+- Symbol names may contain dots (`Sprite.y`): `parseLine.js` accepts them in `label:` and `expression-parser.js` `isVar` accepts a dot between name characters (not leading, not before a digit).
+
 ### Error handling
 Errors are objects with `msg` and `s` properties. Async functions use try/catch pattern.
 

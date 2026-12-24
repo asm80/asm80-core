@@ -3,6 +3,7 @@ import { atobx } from "./utils/base64escaped.js";
 import { toInternal, nonempty, norm } from "./utils/utils.js";
 
 import { Parser } from "./expression-parser.js";
+import { parseStructField, startStruct, addStructField, finishStruct } from "./structs.js";
 
 /**
  * Processes macro parameters and replaces placeholders in macro lines
@@ -85,9 +86,10 @@ const findBlock = (ni, block, opts) => {
  * @param {Array} V - Array of source lines
  * @param {Object} opts - Options object with includedFiles, readFile, etc.
  * @param {Array} fullfile - Full file content for block includes
+ * @param {Object} structs - Registry of `.struct` definitions shared with included files
  * @returns {Array} Array containing processed lines and macros object
  */
-export const prepro = async (V, opts = {}, fullfile) => {
+export const prepro = async (V, opts = {}, fullfile, structs = {}) => {
   if (!opts.includedFiles) opts.includedFiles = {};
   let op, ln, paramstring = null, px, params = null;
   const macros = {};
@@ -96,12 +98,58 @@ export const prepro = async (V, opts = {}, fullfile) => {
   let reptCount = null;
   const out = [];
   let outi = 0;
-  
+  let structDefine = null;
+
+  /**
+   * Reports a struct error: collected in relaxed mode, thrown otherwise.
+   * @param {string} msg - Error message
+   * @param {Object} item - Offending source line
+   */
+  const structError = (msg, item) => {
+    if (opts.relaxed && opts.errors) {
+      opts.errors.push({ msg, s: "Preprocessor error", wline: item });
+      return;
+    }
+    throw { msg, s: item };
+  };
+
+  /**
+   * Emits generated source lines that keep the line number of the struct line they come from.
+   * @param {string[]} lines - Generated source lines
+   * @param {Object} item - Source line they replace
+   */
+  const emitStructLines = (lines, item) => {
+    for (const line of lines) {
+      out.push({ numline: item.numline, line, addr: null, bytes: 0 });
+    }
+  };
+
   for (const item of V) {
     op = item.line;
     const remark = op.match(/\s*(.)/);
     if (remark?.[1] === ";") {
       out.push(item);
+      continue;
+    }
+
+    // Inside .struct ... .endstruct: every line is a field definition (or the closing directive)
+    if (structDefine) {
+      const closing = op.match(/^\s*\.ENDSTRUCT\b/i);
+      try {
+        if (closing) {
+          emitStructLines(finishStruct(structDefine, structs), item);
+          structDefine = null;
+        } else if (/^\s*\.STRUCT\b/i.test(op)) {
+          throw { msg: "Nested .struct is not supported (use .tag to embed another struct)" };
+        } else {
+          const field = parseStructField(op);
+          if (field) emitStructLines(addStructField(structDefine, field, structs, op.trim()), item);
+        }
+      } catch (e) {
+        if (!e.msg) throw e;
+        structError(e.msg, item);
+        if (closing) structDefine = null;
+      }
       continue;
     }
 
@@ -193,7 +241,7 @@ export const prepro = async (V, opts = {}, fullfile) => {
       const cleanIncludePath = params[0].replace(/\"/g, "");
       const childOpts = opts.childOpts ? opts.childOpts(cleanIncludePath) : opts;
       const resolvedIncludePath = opts.resolvePath ? opts.resolvePath(cleanIncludePath) : cleanIncludePath;
-      const preni = await prepro(ni, childOpts, fullni);
+      const preni = await prepro(ni, childOpts, fullni, structs);
       for (const preniItem of preni[0]) {
         if (!preniItem.includedFile) {
           preniItem.includedFile = resolvedIncludePath;
@@ -206,6 +254,21 @@ export const prepro = async (V, opts = {}, fullfile) => {
       }
       //console.log(params[0].replace(/\"/g,""));
       opts.includedFiles[params[0].replace(/\"/g, "")] = nf;
+      continue;
+    }
+
+    if (!macroDefine && !opts.keepStructs && opcode === ".STRUCT") {
+      try {
+        structDefine = startStruct(params?.[0]);
+        out.push({ numline: item.numline, line: `;struct ${structDefine.name}`, addr: null, bytes: 0 });
+      } catch (e) {
+        structError(e.msg, item);
+      }
+      continue;
+    }
+
+    if (!macroDefine && !opts.keepStructs && opcode === ".ENDSTRUCT") {
+      structError(".ENDSTRUCT without .STRUCT", item);
       continue;
     }
 
@@ -355,6 +418,9 @@ export const prepro = async (V, opts = {}, fullfile) => {
       continue;
     }
     out.push(item);
+  }
+  if (structDefine) {
+    structError(`STRUCT ${structDefine.name} has no appropriate ENDSTRUCT`, V[V.length - 1] || {});
   }
   if (macroDefine) {
     if (opts.relaxed && opts.errors) {
