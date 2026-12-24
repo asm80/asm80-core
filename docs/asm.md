@@ -28,9 +28,16 @@ Promise resolving to compilation result object:
   vars: {...},     // Symbol table with labels and variables
   xref: {...},     // Cross-reference information
   opts: {...},     // Compilation options used
+  messages: [...], // Non-fatal diagnostics from .print/.out and .assert ... warning
   obj: {...}       // Object file data (only for modules)
 }
 ```
+
+**Diagnostics (`messages`):** each entry is `{ type: "info" | "warning", msg, wline }`,
+where `wline` is a plain object `{ numline, includedFile?, includedFileAtLine? }` (safe for
+`postMessage`). `.print`/`.out` produce `info`, a failing `.assert expr, warning` produces
+`warning`. The array is empty when nothing was emitted. When compilation fails, the same
+array is attached to the thrown object (`{ error, messages }` or `{ errors, messages }`).
 
 When source uses `.file/.loc`, `dump` may contain optional line-start markers on emitted rows:
 

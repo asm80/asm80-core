@@ -164,6 +164,9 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
       //console.log(stopFlag,olds,vars)
       //throw { "msg": s.paramstring.replace(/00ss(.*?)\!/g, function (n) { return atobx(n.substr(4, n.length - 5)) }), "s":s};
     }
+    if (s.opcode === ".OUT") {
+      s.opcode = ".PRINT";
+    }
     if (s.opcode === ".EQU") {
       s.opcode = "EQU";
     }
@@ -294,6 +297,8 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
       s.opcode === "ELSE" ||
       s.opcode === "ENDIF" ||
       s.opcode === ".ERROR" ||
+      s.opcode === ".ASSERT" ||
+      s.opcode === ".PRINT" ||
       s.opcode === ".INCLUDE" ||
       s.opcode === ".INCBIN" ||
       s.opcode === ".MACRO" ||

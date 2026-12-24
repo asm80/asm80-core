@@ -52,6 +52,7 @@ export const compile = async (source, fileSystem, opts = {assembler:null}, filen
         ENGINE:null,
         PRAGMAS:[],
         includedFiles:{},
+        messages: [],
         endian:opts.assembler.endian || false,
         xfre: {},
         xref: {},
@@ -93,6 +94,7 @@ export const compile = async (source, fileSystem, opts = {assembler:null}, filen
       vars: metacode[1],
       xref: opts.xref,
       opts: opts,
+      messages: opts.messages,
     }
 
 
@@ -107,7 +109,7 @@ export const compile = async (source, fileSystem, opts = {assembler:null}, filen
     if (opts.relaxed) {
         const allErrors = [...parsePhaseErrors, ...(opts.errors || [])];
         if (allErrors.length > 0) {
-            throw { errors: allErrors };
+            throw { errors: allErrors, messages: opts.messages };
         }
     }
     return out
@@ -120,7 +122,7 @@ export const compile = async (source, fileSystem, opts = {assembler:null}, filen
                 s: e.s || "Fatal error",
                 wline: opts.WLINE
             };
-            throw { errors: [...parsePhaseErrors, ...(opts.errors || []), fatalError] };
+            throw { errors: [...parsePhaseErrors, ...(opts.errors || []), fatalError], messages: opts.messages };
         }
         // Some error occured
         //console.log(e)
@@ -148,7 +150,8 @@ export const compile = async (source, fileSystem, opts = {assembler:null}, filen
             msg: e.msg,
             s: e.s,
             wline: opts.WLINE
-          }
+          },
+          messages: opts.messages
         };
     }
 }

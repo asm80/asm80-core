@@ -172,6 +172,14 @@
     "function": "Error - generates an assembler error with the specified message."
   },
   {
+    "name": ".ASSERT",
+    "function": "Assert - checks an expression at build time: .assert expr [, warning|error] [, \"message\"]. A false value fails the build (error, default) or reports a warning and keeps the output."
+  },
+  {
+    "name": ".PRINT",
+    "function": "Print - reports a message at build time, e.g. .print \"size\", end-start. Numbers are shown in decimal and hex. Never fails the build. Alias: .OUT."
+  },
+  {
     "name": ".ENT",
     "function": "Entry Point - defines the program entry point address."
   },
