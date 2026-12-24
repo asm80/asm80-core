@@ -432,6 +432,12 @@ export const pass1 = async (V, vxs, opts) => {
         }
 
 
+        // Build-time diagnostics are evaluated in pass 2 (after all symbols are known)
+        if (op.opcode === ".ASSERT" || op.opcode === ".PRINT") {
+          op.bytes = 0;
+          continue;
+        }
+
         if (segmentAlias[op.opcode]) {
           switchSegment(segmentAlias[op.opcode], op);
         }

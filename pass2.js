@@ -68,6 +68,95 @@ const resolveEquSegment = (exprStr, vars) => {
 };
 
 /**
+ * Builds a structured-clone safe location record for a diagnostic message.
+ * Unlike the whole instruction object it never carries functions, so the
+ * message can be sent from a Web Worker with postMessage().
+ * @param {Object} op - Source line object
+ * @returns {{numline: number, includedFile?: string, includedFileAtLine?: number}} Location
+ */
+const messageLocation = (op) => {
+  const wline = { numline: op.numline };
+  if (op.includedFile) {
+    wline.includedFile = op.includedFile;
+    wline.includedFileAtLine = op.includedFileAtLine;
+  }
+  return wline;
+};
+
+/**
+ * Appends a non-fatal diagnostic message to the compilation result.
+ * @param {Object} opts - Assembler options (receives the `messages` array)
+ * @param {"info"|"warning"} type - Message severity
+ * @param {string} msg - Message text
+ * @param {Object} op - Source line the message belongs to
+ */
+const pushMessage = (opts, type, msg, op) => {
+  if (!opts.messages) opts.messages = [];
+  opts.messages.push({ type, msg, wline: messageLocation(op) });
+};
+
+/**
+ * Formats a value for `.print`: strings verbatim, integers as `dec ($HEX)`.
+ * @param {number|string} value - Evaluated expression
+ * @returns {string} Display text
+ */
+const formatPrintValue = (value) => {
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0) {
+    return value + " ($" + value.toString(16).toUpperCase() + ")";
+  }
+  return String(value);
+};
+
+/**
+ * Executes `.print "text", expr, ...` (alias `.out`). Never fails the build
+ * unless an expression cannot be evaluated.
+ * @param {Object} op - Source line object
+ * @param {Object} vars - Symbol table
+ * @param {Object} opts - Assembler options
+ */
+const runPrint = (op, vars, opts) => {
+  const params = (op.params || []).filter((p) => p !== "");
+  const parts = params.map((p) => formatPrintValue(Parser.evaluate(p, vars)));
+  pushMessage(opts, "info", parts.join(" "), op);
+};
+
+/**
+ * Executes `.assert expr [, warning|error] [, "message"]`.
+ * `error` (default) throws and fails the build, `warning` records a message.
+ * @param {Object} op - Source line object
+ * @param {Object} vars - Symbol table
+ * @param {Object} opts - Assembler options
+ * @throws {Object} Error object when the assertion fails with severity `error`
+ */
+const runAssert = (op, vars, opts) => {
+  if (opts.PRAGMAS && opts.PRAGMAS.indexOf("MODULE") > -1) {
+    throw { msg: ".ASSERT is not supported in modules (addresses are relocatable)", s: op };
+  }
+  const params = op.params || [];
+  if (!params.length || params[0] === "") {
+    throw { msg: ".ASSERT needs an expression", s: op };
+  }
+  let severity = "error";
+  let text = null;
+  for (const raw of params.slice(1)) {
+    if (raw[0] === "\"" || raw[0] === "'") {
+      text = raw.slice(1, -1);
+    } else if (/^(warning|error)$/i.test(raw)) {
+      severity = raw.toLowerCase();
+    } else {
+      throw { msg: "Invalid .ASSERT severity '" + raw + "' (use warning or error)", s: op };
+    }
+  }
+  if (Parser.evaluate(params[0], vars)) return;
+  const msg = "Assertion failed: " + (text !== null ? text : params[0]);
+  if (severity === "warning") {
+    pushMessage(opts, "warning", msg, op);
+    return;
+  }
+  throw { msg, s: op };
+};
+
+/**
  * Druhý průchod assembleru: generuje výstupní bajty, vyhodnocuje hodnoty a sekce, řeší direktivy a instrukce
  * @param {[Array, Object]} vx - Výsledek z pass1: [pole řádků, symbolická tabulka]
  * @param {Object} opts - Možnosti assembleru (včetně endian, PRAGMAS, xref, atd.)
@@ -150,6 +239,13 @@ export const pass2 = (vx, opts) => {
             s: op
           };
           //continue;
+        }
+
+        if (op.opcode === ".ASSERT" || op.opcode === ".PRINT") {
+          vars._PC = op.addr;
+          if (op.opcode === ".ASSERT") runAssert(op, vars, opts);
+          else runPrint(op, vars, opts);
+          continue;
         }
 
         if (op.opcode === "IF") {
