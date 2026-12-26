@@ -1,5 +1,6 @@
 import { btoax, atobx } from "./utils/base64escaped.js";
 import { Parser } from "./expression-parser.js";
+import { errKind } from "./errkind.js";
 
 /**
  * Vrátí číslo řádku včetně informace o includovaném souboru
@@ -379,7 +380,9 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
       ax = opts.assembler.parseOpcode(s, {}, Parser, opts);
     } catch (e) {
       throw {
-        msg: e,
+        // CPU operand parsers throw plain strings; whatever they reject is an operand/syntax error
+        ...errKind(e, "syntax"),
+        msg: e && e.msg !== undefined ? e.msg : e,
         s: s
       };
     }
@@ -409,12 +412,12 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
       }
       if (!s.params || s.params.length === 0)
         throw {
-          msg: "Unrecognized instruction " + s.opcode,
+          kind: "syntax", msg: "Unrecognized instruction " + s.opcode,
           s: s
         };
       if (!s.opcode)
         throw {
-          msg: "Unrecognized instruction " + s.opcode,
+          kind: "syntax", msg: "Unrecognized instruction " + s.opcode,
           s: s
         };
       //hotfix
@@ -427,18 +430,18 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
       let sx = parseLine(s2, macros, {stopFlag:true, olds:s, ...opts});
       if (!sx.opcode)
         throw {
-          msg: "Unrecognized instruction " + s.opcode,
+          kind: "syntax", msg: "Unrecognized instruction " + s.opcode,
           s: s
         };
       return sx;
     }
     if (opts.stopFlag)
       throw {
-        msg: "Unrecognized instruction " + opts.olds.opcode,
+        kind: "syntax", msg: "Unrecognized instruction " + opts.olds.opcode,
         s: s
       };
     throw {
-      msg: "Unrecognized instruction " + s.opcode,
+      kind: "syntax", msg: "Unrecognized instruction " + s.opcode,
       s: s
     };
   };
@@ -449,6 +452,7 @@ export const parseLine = (s, macros, opts = {stopFlag:null, olds:null, assembler
             return parseLineCore(s, macros, opts);
         } catch (e) {
             opts.errors.push({
+                ...errKind(e),
                 msg: e.msg || String(e),
                 s: e.s || "Parse error",
                 wline: s

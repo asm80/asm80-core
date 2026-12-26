@@ -1,3 +1,4 @@
+import { rangeError } from "../errkind.js";
 /*
 The MIT License (MIT)
 
@@ -209,7 +210,7 @@ export const CDP1802 = {
             var nx = n & 0xff;
             var npc = vars._PC;
             var nt = npc & 0xff00 | nx;
-            if (nt!=n) throw "Cross page jump";
+            if (nt!=n) throw rangeError("Cross page jump");
             return nx;}];
           s.bytes = 2;
           return s;

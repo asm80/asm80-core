@@ -1,3 +1,4 @@
+import { rangeError } from "../errkind.js";
 export const Z80 = {
   endian:false,
   cpu:"z80",
@@ -243,8 +244,8 @@ set2: {
             var lab = Parser.evaluate(par,vars);
             var pc = vars._PC+2;
             var disp = lab - pc;
-            if (disp>127) throw "Target is out of relative jump reach";
-            if (disp<-128) throw "Target is out of relative jump reach";
+            if (disp>127) throw rangeError("Target is out of relative jump reach");
+            if (disp<-128) throw rangeError("Target is out of relative jump reach");
             if (disp<0) {disp = 256+disp;}
             return disp;
             };
@@ -292,7 +293,7 @@ set2: {
                 s.lens[1] = function(vars) {
                   const lab = Parser.evaluate(par, vars);
                   const disp = lab - (vars._PC + 2);
-                  if (disp > 127 || disp < -128) throw "Target is out of relative jump reach";
+                  if (disp > 127 || disp < -128) throw rangeError("Target is out of relative jump reach");
                   return disp < 0 ? disp + 256 : disp;
                 };
                 return s;
@@ -305,7 +306,7 @@ set2: {
               s.lens[1] = function(vars) {
                 const lab = Parser.evaluate(par, vars);
                 const disp = lab - (vars._PC + 2);
-                if (disp > 127 || disp < -128) throw "Target is out of relative jump reach";
+                if (disp > 127 || disp < -128) throw rangeError("Target is out of relative jump reach");
                 return disp < 0 ? disp + 256 : disp;
               };
               return s;
@@ -481,7 +482,7 @@ set2: {
                     s.lens[1] = function(vars) {
                       const lab = Parser.evaluate(par2, vars);
                       const disp = lab - (vars._PC + 2);
-                      if (disp > 127 || disp < -128) throw "Target is out of relative jump reach";
+                      if (disp > 127 || disp < -128) throw rangeError("Target is out of relative jump reach");
                       return disp < 0 ? disp + 256 : disp;
                     };
                     return s;
@@ -496,7 +497,7 @@ set2: {
                   s.lens[1] = function(vars) {
                     const lab = Parser.evaluate(par2, vars);
                     const disp = lab - (vars._PC + 2);
-                    if (disp > 127 || disp < -128) throw "Target is out of relative jump reach";
+                    if (disp > 127 || disp < -128) throw rangeError("Target is out of relative jump reach");
                     return disp < 0 ? disp + 256 : disp;
                   };
                   return s;
@@ -531,8 +532,8 @@ set2: {
                 var lab = Parser.evaluate(par2,vars);
                 var pc = vars._PC+2;
                 var disp = lab - pc;
-                if (disp>127) throw "Target is out of relative jump reach";
-                if (disp<-128) throw "Target is out of relative jump reach";
+                if (disp>127) throw rangeError("Target is out of relative jump reach");
+                if (disp<-128) throw rangeError("Target is out of relative jump reach");
                 if (disp<0) {disp = 256+disp;}
                 return disp;
                 };
@@ -738,12 +739,12 @@ set2: {
           if (disp) {
             if (s.bytes==3) {
               lens[3] = lens[2];
-              lens[2] = function(vars){var d = Parser.evaluate(disp,vars); if (d>127 || d<-128) throw "Index out of range ("+d+")"; return d;};
+              lens[2] = function(vars){var d = Parser.evaluate(disp,vars); if (d>127 || d<-128) throw rangeError("Index out of range ("+d+")"); return d;};
               s.bytes = 4;
             }
             if (s.bytes==2) {
               //lens[2] = Parser.evaluate(disp,vars);
-              lens[2] = function(vars){var d = Parser.evaluate(disp,vars); if (d>127 || d<-128) throw "Index out of range ("+d+")"; return d;};
+              lens[2] = function(vars){var d = Parser.evaluate(disp,vars); if (d>127 || d<-128) throw rangeError("Index out of range ("+d+")"); return d;};
               s.bytes = 3;
             }
 
@@ -834,12 +835,12 @@ set2: {
         if (bytes==3) {
           lens[3]=lens[2];
           //lens[2] = safeparse(disp);
-          lens[2] = (vars) => { var d = Parser.evaluate(disp, vars); if (d > 127 || d < -128) throw "Index out of range (" + d + ")"; return d; };
+          lens[2] = (vars) => { var d = Parser.evaluate(disp, vars); if (d > 127 || d < -128) throw rangeError("Index out of range (" + d + ")"); return d; };
           bytes = 4;
         }
         if (bytes==2) {
 //          lens[2] = safeparse(disp);
-          lens[2] = (vars) => { var d = Parser.evaluate(disp, vars); if (d > 127 || d < -128) throw "Index out of range (" + d + ")"; return d; };
+          lens[2] = (vars) => { var d = Parser.evaluate(disp, vars); if (d > 127 || d < -128) throw rangeError("Index out of range (" + d + ")"); return d; };
           bytes = 3;
         }
       }

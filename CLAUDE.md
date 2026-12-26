@@ -78,7 +78,7 @@ Variables object contains symbols → addresses, special variables (`_PC`, `__PR
 - Symbol names may contain dots (`Sprite.y`): `parseLine.js` accepts them in `label:` and `expression-parser.js` `isVar` accepts a dot between name characters (not leading, not before a digit).
 
 ### Error handling
-Errors are objects with `msg` and `s` properties. Async functions use try/catch pattern.
+Errors are objects with `msg` and `s` properties and an optional `kind` (one of `ERROR_KINDS` in `errkind.js`: syntax, undefined, redefined, range, directive, include, link, cpu). Set `kind` explicitly at every new throw site; wrappers propagate it with `...errKind(e)`; CPU modules throw `rangeError(msg)` for range problems and plain strings otherwise (the string catch sites default them to `syntax`). Async functions use try/catch pattern.
 
 **Normal mode:** first error stops compilation, throws `{ error: { msg, s, wline } }`.
 
