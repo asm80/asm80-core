@@ -1,4 +1,5 @@
 import { Parser } from "./expression-parser.js";
+import { errKind } from "./errkind.js";
 import { fptozx } from "./utils/fp.js";
 
 // Token type constants mirrored from expression-parser.js
@@ -30,24 +31,24 @@ const resolveEquSegment = (exprStr, vars) => {
             const op = item.index_;
             if (op === "+") {
                 if (left !== null && right !== null) {
-                    throw { msg: "Cannot add two relocatable symbols: segment arithmetic error" };
+                    throw { kind: "syntax", msg: "Cannot add two relocatable symbols: segment arithmetic error" };
                 }
                 stack.push(left !== null ? left : right);
             } else if (op === "-") {
                 if (left !== null && right !== null) {
                     if (left !== right) {
-                        throw { msg: "Cannot subtract symbols from different segments: segment arithmetic error" };
+                        throw { kind: "syntax", msg: "Cannot subtract symbols from different segments: segment arithmetic error" };
                     }
                     stack.push(null); // same-segment difference → absolute
                 } else if (right !== null) {
-                    throw { msg: "Cannot negate a relocatable symbol: segment arithmetic error" };
+                    throw { kind: "syntax", msg: "Cannot negate a relocatable symbol: segment arithmetic error" };
                 } else {
                     stack.push(left);
                 }
             } else {
                 // *, /, &, | etc. — result is absolute regardless
                 if (left !== null || right !== null) {
-                    throw { msg: "Illegal operation on relocatable symbol: segment arithmetic error" };
+                    throw { kind: "syntax", msg: "Illegal operation on relocatable symbol: segment arithmetic error" };
                 }
                 stack.push(null);
             }
@@ -55,7 +56,7 @@ const resolveEquSegment = (exprStr, vars) => {
             // unary operators — preserve segment for unary +, error for unary - on relocatable
             const val = stack.pop();
             if (val !== null && item.index_ === "-") {
-                throw { msg: "Cannot negate a relocatable symbol: segment arithmetic error" };
+                throw { kind: "syntax", msg: "Cannot negate a relocatable symbol: segment arithmetic error" };
             }
             stack.push(val);
         } else {
@@ -130,11 +131,11 @@ const runPrint = (op, vars, opts) => {
  */
 const runAssert = (op, vars, opts) => {
   if (opts.PRAGMAS && opts.PRAGMAS.indexOf("MODULE") > -1) {
-    throw { msg: ".ASSERT is not supported in modules (addresses are relocatable)", s: op };
+    throw { kind: "directive", msg: ".ASSERT is not supported in modules (addresses are relocatable)", s: op };
   }
   const params = op.params || [];
   if (!params.length || params[0] === "") {
-    throw { msg: ".ASSERT needs an expression", s: op };
+    throw { kind: "directive", msg: ".ASSERT needs an expression", s: op };
   }
   let severity = "error";
   let text = null;
@@ -144,7 +145,7 @@ const runAssert = (op, vars, opts) => {
     } else if (/^(warning|error)$/i.test(raw)) {
       severity = raw.toLowerCase();
     } else {
-      throw { msg: "Invalid .ASSERT severity '" + raw + "' (use warning or error)", s: op };
+      throw { kind: "directive", msg: "Invalid .ASSERT severity '" + raw + "' (use warning or error)", s: op };
     }
   }
   if (Parser.evaluate(params[0], vars)) return;
@@ -153,7 +154,7 @@ const runAssert = (op, vars, opts) => {
     pushMessage(opts, "warning", msg, op);
     return;
   }
-  throw { msg, s: op };
+  throw { kind: "directive", msg, s: op };
 };
 
 /**
@@ -175,11 +176,11 @@ export const pass2 = (vx, opts) => {
         } else {
           //strict
           if (typeof dta == "string") {
-            if (dta.length != 1) throw {msg:"String parameter too long (" + dta + ")"};
+            if (dta.length != 1) throw {kind: "range", msg:"String parameter too long (" + dta + ")"};
             return dta.charCodeAt(0) & 0xff;
           } else {
-            if (dta > 255) throw {msg:"Param out of bound (" + dta + ")"};
-            if (dta < -128) throw {msg:"Param out of bound (" + dta + ")"};
+            if (dta > 255) throw {kind: "range", msg:"Param out of bound (" + dta + ")"};
+            if (dta < -128) throw {kind: "range", msg:"Param out of bound (" + dta + ")"};
             return dta & 0xff;
           }
         }
@@ -235,6 +236,7 @@ export const pass2 = (vx, opts) => {
         if (op.opcode === ".ERROR") {
           //console.log("ERROR", op)
           throw {
+            kind: "directive",
             msg: op.paramstring,
             s: op
           };
@@ -257,7 +259,7 @@ export const pass2 = (vx, opts) => {
           } catch (e) {
             //console.log("CATCH",e)
             throw {
-              msg: "IF condition mismatched"
+              kind: "directive", msg: "IF condition mismatched"
             };
             /* c8 ignore next 2 */
             ifskip = 1;
@@ -271,7 +273,7 @@ export const pass2 = (vx, opts) => {
             if (cond) ifskip = 1;
           } catch (e) {
             throw {
-              msg: "IF condition mismatched"
+              kind: "directive", msg: "IF condition mismatched"
             };
           }
           continue;
@@ -383,7 +385,7 @@ export const pass2 = (vx, opts) => {
         if (op.opcode === "EQU") {
           //console.log(op.label);
           if (!op.label) throw {
-            msg: "EQU without label",
+            kind: "directive", msg: "EQU without label",
             s: op
           };
           vars[op.label] = Parser.evaluate(op.params[0], vars);
@@ -772,12 +774,12 @@ export const pass2 = (vx, opts) => {
           if (isNaN(op.lens[1])) {
             //console.log(1201,op)
             throw {
-              msg: "param out of bounds, NaN"
+              kind: "range", msg: "param out of bounds, NaN"
             };
           }
           if ((op.lens[1] > 255 || op.lens[1] < -128) && op.lens.length == 2) {
             throw {
-              msg: "param out of bounds - " + op.lens[1]
+              kind: "range", msg: "param out of bounds - " + op.lens[1]
             };
           }
           if (op.lens[1] < 0) {
@@ -790,6 +792,7 @@ export const pass2 = (vx, opts) => {
       } catch (e) {
         if (opts.relaxed && opts.errors) {
           opts.errors.push({
+            ...errKind(e),
             msg: e.msg || String(e),
             s: e.s || "Pass2 error",
             wline: op
@@ -797,6 +800,7 @@ export const pass2 = (vx, opts) => {
           continue;
         }
         throw {
+          ...errKind(e),
           msg: e.msg,
           s: op,
           e: e

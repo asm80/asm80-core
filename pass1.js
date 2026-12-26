@@ -1,8 +1,9 @@
 import { Parser } from "./expression-parser.js";
+import { errKind } from "./errkind.js";
 
 const notInModule = (opts, directive) => {
   if (opts.PRAGMAS && opts.PRAGMAS.indexOf("MODULE") > -1){
-    throw {msg:`${directive} is not allowed in modules`}
+    throw {kind: "directive", msg:`${directive} is not allowed in modules`}
   }
 }
 
@@ -94,7 +95,7 @@ export const pass1 = async (V, vxs, opts) => {
     const switchSegment = (target, op) => {
       const normalized = normalizeSegmentName(target);
       if (!normalized) {
-        throw {msg: ".SEGMENT needs a segment name"};
+        throw {kind: "directive", msg: ".SEGMENT needs a segment name"};
       }
       segmentPC[segment] = PC;
       segment = normalized;
@@ -122,7 +123,7 @@ export const pass1 = async (V, vxs, opts) => {
 
       if (op.opcode === "ENDIF") {
         if (!doif) throw {
-          msg: "ENDIF without IF",
+          kind: "directive", msg: "ENDIF without IF",
           s: op
         };
         ifskip = ifstack.pop();
@@ -137,7 +138,7 @@ export const pass1 = async (V, vxs, opts) => {
 
       if (op.opcode === "ELSE") {
         if (!doif) throw {
-          msg: "ELSE without IF",
+          kind: "directive", msg: "ELSE without IF",
           s: op
         };
         ifskip = ifstack.pop();
@@ -261,7 +262,7 @@ export const pass1 = async (V, vxs, opts) => {
             (beGlobal && vars[op.label] !== undefined)) {
             if (op.opcode !== ".SET" && op.opcode !== ":=") {
               throw {
-                msg: "Redefine label " + op.label + " at line " + op.numline,
+                kind: "redefined", msg: "Redefine label " + op.label + " at line " + op.numline,
                 s: op,
               };
             }
@@ -300,7 +301,7 @@ export const pass1 = async (V, vxs, opts) => {
       try {
         if (op.opcode === ".ORG") {
           if (opts.PRAGMAS && opts.PRAGMAS. indexOf("MODULE") > -1){
-            throw {msg:"ORG is not allowed in modules"}
+            throw {kind: "directive", msg:"ORG is not allowed in modules"}
           }
           PC = Parser.evaluate(op.params[0], vars);
           op.addr = PC;
@@ -311,20 +312,20 @@ export const pass1 = async (V, vxs, opts) => {
         if (op.opcode === ".EXPORT") {
           //does not care now
           if (opts.PRAGMAS && opts.PRAGMAS. indexOf("MODULE") < 0){
-            throw {msg:".EXPORT is not allowed out of modules"}
+            throw {kind: "directive", msg:".EXPORT is not allowed out of modules"}
           }
           continue;
         }
 
         if (op.opcode === ".EXTERN") {
           if (opts.PRAGMAS && opts.PRAGMAS. indexOf("MODULE") < 0){
-            throw {msg:".EXTERN is not allowed out of modules"}
+            throw {kind: "directive", msg:".EXTERN is not allowed out of modules"}
           }
           let raw = op.params[0];
           if (!raw) raw = op.label;
           const decl = parseExternDecl(raw, op.label);
           if (!decl.name) {
-            throw {msg: ".EXTERN needs a symbol name"};
+            throw {kind: "directive", msg: ".EXTERN needs a symbol name"};
           }
           const upperName = decl.name.toUpperCase();
           vars[upperName] = null;
@@ -338,18 +339,18 @@ export const pass1 = async (V, vxs, opts) => {
 
         if (op.opcode === ".FRAME") {
           if (opts.PRAGMAS && opts.PRAGMAS.indexOf("MODULE") < 0) {
-            throw { msg: ".FRAME is not allowed out of modules" }
+            throw { kind: "directive", msg: ".FRAME is not allowed out of modules" }
           }
           const symbol = (op.params[0] || "").toUpperCase()
-          if (!symbol) throw { msg: ".FRAME needs a symbol name" }
+          if (!symbol) throw { kind: "directive", msg: ".FRAME needs a symbol name" }
           const kvPairs = op.params.slice(1)
           let size, reentrant, calls = []
           for (const pair of kvPairs) {
-            if (!pair.includes("=")) throw { msg: `.FRAME invalid param (missing =): ${pair}` }
+            if (!pair.includes("=")) throw { kind: "directive", msg: `.FRAME invalid param (missing =): ${pair}` }
             const eqIdx = pair.indexOf("=")
             const key = pair.substring(0, eqIdx).trim().toLowerCase()
             const val = pair.substring(eqIdx + 1).trim()
-            if (!FRAME_ALLOWED_KEYS.has(key)) throw { msg: `.FRAME unknown key: ${key}` }
+            if (!FRAME_ALLOWED_KEYS.has(key)) throw { kind: "directive", msg: `.FRAME unknown key: ${key}` }
             if (key === "size") size = val
             if (key === "reentrant") reentrant = val
             if (key === "calls") {
@@ -360,35 +361,35 @@ export const pass1 = async (V, vxs, opts) => {
           }
           const sizeNum = parseInt(size, 10)
           if (size === undefined || isNaN(sizeNum) || sizeNum < 0) {
-            throw { msg: ".FRAME size must be a non-negative integer" }
+            throw { kind: "directive", msg: ".FRAME size must be a non-negative integer" }
           }
           const reentrantNum = parseInt(reentrant, 10)
           if (reentrant === undefined || (reentrantNum !== 0 && reentrantNum !== 1)) {
-            throw { msg: ".FRAME reentrant must be 0 or 1" }
+            throw { kind: "directive", msg: ".FRAME reentrant must be 0 or 1" }
           }
           // opts.frames is reset at the start of each pass1 run, so this only catches duplicates within the same pass
-          if (opts.frames[symbol]) throw { msg: `.FRAME duplicate: ${symbol}` }
+          if (opts.frames[symbol]) throw { kind: "directive", msg: `.FRAME duplicate: ${symbol}` }
           opts.frames[symbol] = { size: sizeNum, reentrant: reentrantNum === 1, calls, indirect: [] }
           continue
         }
 
         if (op.opcode === ".FRAME_INDIRECT") {
           if (opts.PRAGMAS && opts.PRAGMAS.indexOf("MODULE") < 0) {
-            throw { msg: ".FRAME_INDIRECT is not allowed out of modules" }
+            throw { kind: "directive", msg: ".FRAME_INDIRECT is not allowed out of modules" }
           }
           const symbol = (op.params[0] || "").toUpperCase()
-          if (!symbol) throw { msg: ".FRAME_INDIRECT needs a symbol name" }
+          if (!symbol) throw { kind: "directive", msg: ".FRAME_INDIRECT needs a symbol name" }
           const kvPairs = op.params.slice(1)
           let sig
           for (const pair of kvPairs) {
-            if (!pair.includes("=")) throw { msg: `.FRAME_INDIRECT invalid param (missing =): ${pair}` }
+            if (!pair.includes("=")) throw { kind: "directive", msg: `.FRAME_INDIRECT invalid param (missing =): ${pair}` }
             const eqIdx = pair.indexOf("=")
             if (pair.substring(0, eqIdx).trim().toLowerCase() === "sig") {
               sig = pair.substring(eqIdx + 1).trim()
             }
           }
           if (!sig || !FRAME_SIG_REGEX.test(sig)) {
-            throw { msg: `.FRAME_INDIRECT invalid sig= value: ${sig}` }
+            throw { kind: "directive", msg: `.FRAME_INDIRECT invalid sig= value: ${sig}` }
           }
           opts.frameIndirectQueue.push({ symbol, sig })
           continue
@@ -454,7 +455,7 @@ export const pass1 = async (V, vxs, opts) => {
         if (op.opcode === ".PHASE") {
           notInModule(opts, ".PHASE");
           if (phase) throw {
-            msg: "PHASE cannot be nested"
+            kind: "directive", msg: "PHASE cannot be nested"
           };
           let newphase = Parser.evaluate(op.params[0], vars);
           op.addr = PC;
@@ -501,6 +502,7 @@ export const pass1 = async (V, vxs, opts) => {
         }
       } catch (e) {
         throw {
+          ...errKind(e),
           msg: e.msg,
           s: op
         };
@@ -535,7 +537,7 @@ export const pass1 = async (V, vxs, opts) => {
           let delim = mystring[0];
           if (mystring[mystring.length - 1] !== delim)
             throw {
-              msg: "Delimiters does not match",
+              kind: "syntax", msg: "Delimiters does not match",
               s: op
             };
           op.bytes += mystring.length - 2;
@@ -572,7 +574,7 @@ export const pass1 = async (V, vxs, opts) => {
         //console.log(bytes, typeof bytes)
         if (typeof bytes !== "number")
           throw {
-            msg: "DS / RMB needs a numerical parameter",
+            kind: "directive", msg: "DS / RMB needs a numerical parameter",
             s: op
           };
         if (op.params.length == 2) {
@@ -707,14 +709,14 @@ export const pass1 = async (V, vxs, opts) => {
         segallow();
         if (!op.params[0])
           throw {
-            msg: "No file name given at line " + op.numline,
+            kind: "include", msg: "No file name given at line " + op.numline,
             s: op
           };
         //console.log("Include "+params[0]);
         let nf = await opts.readFile(op.params[0], true);
         if (!nf)
           throw {
-            msg: "Cannot find file " + op.params[0] + " for incbin",
+            kind: "include", msg: "Cannot find file " + op.params[0] + " for incbin",
             s: op,
           };
 
@@ -766,7 +768,7 @@ export const pass1 = async (V, vxs, opts) => {
       PC += op.bytes;
       if (op.params && op.params.length && !op.opcode) {
         throw {
-          msg: "No opcode, possible missing",
+          kind: "syntax", msg: "No opcode, possible missing",
           s: op
         };
       }
@@ -774,6 +776,7 @@ export const pass1 = async (V, vxs, opts) => {
       } catch (e) {
         if (opts.relaxed && opts.errors) {
           opts.errors.push({
+            ...errKind(e, "syntax"),
             msg: e.msg || String(e),
             s: e.s || "Pass1 error",
             wline: opts.WLINE || op

@@ -1,5 +1,6 @@
 // this is a main file, you know...
 
+import { errKind } from "./errkind.js";
 import {lst, html, lmap} from "./listing.js"
 import { pass1 } from "./pass1.js";
 import {pass2} from "./pass2.js";
@@ -42,7 +43,7 @@ export const compile = async (source, fileSystem, opts = {assembler:null}, filen
   }
 
   if (!opts.assembler || typeof opts.assembler != "object") {
-    throw {msg:"No assembler specified", s:"Assembler error"};
+    throw {kind: "cpu", msg:"No assembler specified", s:"Assembler error"};
   }
 
     opts = {...opts, readFile: fileSystem.readFile, childOpts: fileSystem.childOpts, resolvePath: fileSystem.resolvePath,
@@ -118,6 +119,7 @@ export const compile = async (source, fileSystem, opts = {assembler:null}, filen
             // Re-throw already-wrapped error arrays without double-wrapping
             if (e.errors) throw e;
             const fatalError = {
+                ...errKind(e),
                 msg: e.msg || "Internal error",
                 s: e.s || "Fatal error",
                 wline: opts.WLINE
@@ -137,6 +139,7 @@ export const compile = async (source, fileSystem, opts = {assembler:null}, filen
           throw {
             error:
             {
+              ...errKind(e, "syntax"),
               msg: `Cannot evaluate line ${opts.WLINE.numline}, there is some unspecified error (e.g. reserved world as label etc.)`,
               wline: opts.WLINE
             }
@@ -147,6 +150,7 @@ export const compile = async (source, fileSystem, opts = {assembler:null}, filen
 
         throw {
           error: {
+            ...errKind(e),
             msg: e.msg,
             s: e.s,
             wline: opts.WLINE
@@ -207,9 +211,9 @@ const link = async (linkList, fileSystem, name="noname") => {
 
   const checkModule = (f, label) => {
       if (!cpu) cpu = f.cpu;
-      if (cpu !== f.cpu) throw {msg:"Different CPU in " + label, s:"Linker error"};
+      if (cpu !== f.cpu) throw {kind: "link", msg:"Different CPU in " + label, s:"Linker error"};
       if (endian === null) endian = f.endian;
-      if (endian !== f.endian) throw {msg:"Different endian in " + label, s:"Linker error"};
+      if (endian !== f.endian) throw {kind: "link", msg:"Different endian in " + label, s:"Linker error"};
   };
 
   const modules = await Promise.all(linkList.modules.map(async m => {

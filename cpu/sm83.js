@@ -1,3 +1,4 @@
+import { rangeError } from "../errkind.js";
 // Sharp SM83 (LR35902) CPU encoder for asm80-core
 // Used in Nintendo Game Boy (DMG) and Game Boy Color.
 //
@@ -54,13 +55,13 @@ function cc(name) {
 
 // Convert value to signed 8-bit byte (two's complement, result 0–255)
 function toSigned8(n) {
-  if (n < -128 || n > 127) throw new Error(`SM83: signed 8-bit value out of range: ${n}`);
+  if (n < -128 || n > 127) throw rangeError(`SM83: signed 8-bit value out of range: ${n}`);
   return n < 0 ? 256 + n : n;
 }
 
 function assertRst(n) {
   if (![0, 8, 16, 24, 32, 40, 48, 56].includes(n)) {
-    throw new Error(`SM83: RST target must be 0,8,16,24,32,40,48,56 — got ${n}`);
+    throw rangeError(`SM83: RST target must be 0,8,16,24,32,40,48,56 — got ${n}`);
   }
 }
 
@@ -296,7 +297,7 @@ function parseJr(s, vars, Parser) {
       (vars2) => {
         const target = Parser.evaluate(s.params[0], vars2);
         const disp = target - (vars2._PC + 2);
-        if (disp > 127 || disp < -128) throw new Error("SM83: JR target out of relative jump reach");
+        if (disp > 127 || disp < -128) throw rangeError("SM83: JR target out of relative jump reach");
         return disp < 0 ? 256 + disp : disp;
       },
     ];
@@ -311,7 +312,7 @@ function parseJr(s, vars, Parser) {
     (vars2) => {
       const target = Parser.evaluate(s.params[1], vars2);
       const disp = target - (vars2._PC + 2);
-      if (disp > 127 || disp < -128) throw new Error("SM83: JR target out of relative jump reach");
+      if (disp > 127 || disp < -128) throw rangeError("SM83: JR target out of relative jump reach");
       return disp < 0 ? 256 + disp : disp;
     },
   ];
