@@ -18,6 +18,7 @@
     "pass2.js",
     "preprocessor.js",
     "semver-resolve.js",
+    "structs.js",
     "cpu/",
     "utils/",
     "docs/*.md",
