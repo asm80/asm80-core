@@ -265,6 +265,7 @@ try {
   //   error: {
   //     msg: "Error description",
   //     s: "Error source/category",
+  //     kind: "syntax",   // optional machine-readable category, see below
   //     wline: { ... }  // Working line context
   //   }
   // }
@@ -277,6 +278,22 @@ try {
 - "Parser error" - Syntax or parsing problems
 - "Expression error" - Symbol resolution failures
 - "Linker error" - Module compatibility or linking issues
+
+**Error kinds:**
+Errors may carry an optional `kind` field (next to `msg` and `s`, in both normal and relaxed mode) with a coarse machine-readable category, so tools do not have to parse message text. The allowed values are exported as `ERROR_KINDS` from `errkind.js`:
+
+| `kind` | Meaning |
+|---|---|
+| `syntax` | unknown instruction, bad operand or addressing mode, invalid expression |
+| `undefined` | undefined symbol or unresolved external |
+| `redefined` | label, macro or symbol defined twice |
+| `range` | value, index or branch distance out of range |
+| `directive` | wrong use of a directive (`.if`, `.macro`, `.struct`, `.segment`, `.assert`, `.error`, ...) |
+| `include` | include / incbin file or block not found |
+| `link` | linker and relocation errors |
+| `cpu` | the CPU cannot be determined |
+
+An error without `kind` is valid (for example an internal error); treat it as "other". CPU modules throw range errors through `rangeError(msg)` (an object that still stringifies to its message).
 
 ## Usage Patterns
 

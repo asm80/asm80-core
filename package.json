@@ -7,6 +7,7 @@
   "files": [
     "asm.js",
     "beautify.js",
+    "errkind.js",
     "expression-parser.js",
     "libcode.js",
     "listing.js",

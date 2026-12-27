@@ -1,3 +1,4 @@
+import { rangeError } from "../errkind.js";
 // Signetics 2650 / Mostek 2650A CPU encoder for asm80-core
 //
 // Syntax (verified against parseLine.js tokenizer):
@@ -86,7 +87,7 @@ function encodeR(s, opcode, operand, _vars, Parser) {
       const iar = v._PC + 2;
       const offset = target - iar;
       if (offset < -64 || offset > 63)
-        throw `S2650: relative offset out of range: ${offset}`;
+        throw rangeError(`S2650: relative offset out of range: ${offset}`);
       return (indirect ? 0x80 : 0) | (offset & 0x7F);
     },
   ];
@@ -105,7 +106,7 @@ function encodeR_zp(s, opcode, operand, _vars, Parser) {
       const iar = (v._PC + 2) & 0x1FFF;
       const offset = target - iar;
       if (offset < -64 || offset > 63)
-        throw `S2650: zero-page relative offset out of range`;
+        throw rangeError(`S2650: zero-page relative offset out of range`);
       return (indirect ? 0x80 : 0) | (offset & 0x7F);
     },
   ];

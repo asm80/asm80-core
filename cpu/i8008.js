@@ -1,3 +1,4 @@
+import { rangeError } from "../errkind.js";
 /*
 
 http://pastraiser.com/cpu/i8008/i8008_opcodes.html
@@ -379,13 +380,13 @@ export const I8008 = {
     },
     INP: function (op, params, Parser) {
       var v = Parser.evaluate(params[0], {});
-      if (v < 0 || v > 7) throw "INP address out of limit (0-7): " + params[0];
+      if (v < 0 || v > 7) throw rangeError("INP address out of limit (0-7): " + params[0]);
       return [op + (v << 1)];
     },
     OUT: function (op, params, Parser) {
       var v = Parser.evaluate(params[0], {});
       if (v < 8 || v > 31)
-        throw "OUT address out of limit (8-31): " + params[0];
+        throw rangeError("OUT address out of limit (8-31): " + params[0]);
       v -= 8;
       return [op + (v << 1)];
     },

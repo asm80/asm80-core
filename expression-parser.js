@@ -225,7 +225,7 @@ export function Token(type_, index_, prio_, number_) {
           } else if (Object.hasOwn(this.functions, item.index_)) {
             nstack.push(this.functions[item.index_]);
           } else {
-            throw {msg: "undefined variable: " + item.index_};
+            throw {kind: "undefined", msg: "undefined variable: " + item.index_};
           }
         } else if (type_ === TOP1) {
           n1 = nstack.pop();
@@ -241,14 +241,14 @@ export function Token(type_, index_, prio_, number_) {
               nstack.push(f.call(undefined, n1));
             }
           } else {
-            throw {msg: f + " is not a function"};
+            throw {kind: "syntax", msg: f + " is not a function"};
           }
         } else {
-          throw {msg: "invalid Expression"};
+          throw {kind: "syntax", msg: "invalid Expression"};
         }
       }
       if (nstack.length > 1) {
-        throw {msg: "invalid Expression (parity)"};
+        throw {kind: "syntax", msg: "invalid Expression (parity)"};
       }
       let ev = nstack[0];
       let pragmas = values.__PRAGMAS;
@@ -302,7 +302,7 @@ export function Token(type_, index_, prio_, number_) {
             nstack.push(this.functions[item.index_]);
             xref.push(item.index_);
           } else {
-            throw {msg: "undefined variable: " + item.index_};
+            throw {kind: "undefined", msg: "undefined variable: " + item.index_};
           }
         } else if (type_ === TOP1) {
           n1 = nstack.pop();
@@ -318,14 +318,14 @@ export function Token(type_, index_, prio_, number_) {
               nstack.push(f.call(undefined, n1));
             }
           } else {
-            throw {msg: f + " is not a function"};
+            throw {kind: "syntax", msg: f + " is not a function"};
           }
         } else {
-          throw {msg: "invalid Expression"};
+          throw {kind: "syntax", msg: "invalid Expression"};
         }
       }
       if (nstack.length > 1) {
-        throw {msg: "invalid Expression (parity)"};
+        throw {kind: "syntax", msg: "invalid Expression (parity)"};
       }
       return xref;
     },
@@ -367,11 +367,11 @@ export function Token(type_, index_, prio_, number_) {
           f = nstack.pop();
           nstack.push(f + "(" + n1 + ")");
         } else {
-          throw {msg: "invalid Expression"};
+          throw {kind: "syntax", msg: "invalid Expression"};
         }
       }
       if (nstack.length > 1) {
-        throw {msg: "invalid Expression (parity)"};
+        throw {kind: "syntax", msg: "invalid Expression (parity)"};
       }
       return nstack[0];
     },
@@ -683,7 +683,7 @@ export function Token(type_, index_, prio_, number_) {
       this.pos = 0;
 
       if (!this.expression)
-        throw {msg: "Empty expression, probably missing argument"};
+        throw {kind: "syntax", msg: "Empty expression, probably missing argument"};
 
       while (this.pos < this.expression.length) {
         if (this.isNumber()) {
@@ -830,7 +830,7 @@ export function Token(type_, index_, prio_, number_) {
     error_parsing: function (column, msg) {
       this.success = false;
       this.errormsg = "parse error [column " + column + "]: " + msg;
-      throw {msg: this.errormsg};
+      throw {kind: "syntax", msg: this.errormsg};
     },
 
     //\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\

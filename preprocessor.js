@@ -27,7 +27,7 @@ const macroParams = (d, params = [], uniq, pars, qnumline) => {
   if (xpars?.length > params.length) {
     out.numline = qnumline;
     throw {
-      msg: "Too few parameters for macro unrolling",
+      kind: "directive", msg: "Too few parameters for macro unrolling",
       s: out
     };
   }
@@ -77,7 +77,7 @@ const findBlock = (ni, block, opts) => {
     }
   }
   throw {
-    msg: `Cannot find block ${block} in included file`
+    kind: "include", msg: `Cannot find block ${block} in included file`
   };
 };
 
@@ -107,10 +107,10 @@ export const prepro = async (V, opts = {}, fullfile, structs = {}) => {
    */
   const structError = (msg, item) => {
     if (opts.relaxed && opts.errors) {
-      opts.errors.push({ msg, s: "Preprocessor error", wline: item });
+      opts.errors.push({ kind: "directive", msg, s: "Preprocessor error", wline: item });
       return;
     }
-    throw { msg, s: item };
+    throw { kind: "directive", msg, s: item };
   };
 
   /**
@@ -140,7 +140,7 @@ export const prepro = async (V, opts = {}, fullfile, structs = {}) => {
           emitStructLines(finishStruct(structDefine, structs), item);
           structDefine = null;
         } else if (/^\s*\.STRUCT\b/i.test(op)) {
-          throw { msg: "Nested .struct is not supported (use .tag to embed another struct)" };
+          throw { kind: "directive", msg: "Nested .struct is not supported (use .tag to embed another struct)" };
         } else {
           const field = parseStructField(op);
           if (field) emitStructLines(addStructField(structDefine, field, structs, op.trim()), item);
@@ -183,11 +183,11 @@ export const prepro = async (V, opts = {}, fullfile, structs = {}) => {
       let block = "";
       if (!params?.[0]) {
         if (opts.relaxed && opts.errors) {
-          opts.errors.push({ msg: "No file name given", s: "Preprocessor error", wline: item });
+          opts.errors.push({ kind: "include", msg: "No file name given", s: "Preprocessor error", wline: item });
           continue;
         }
         throw {
-          msg: "No file name given",
+          kind: "include", msg: "No file name given",
           s: item
         };
       }
@@ -220,11 +220,11 @@ export const prepro = async (V, opts = {}, fullfile, structs = {}) => {
         nf = await opts.readFile(params[0].replace(/\"/g, ""));
         if (!nf) {
           if (opts.relaxed && opts.errors) {
-            opts.errors.push({ msg: `File ${params[0]} not found`, s: "Preprocessor error", wline: item });
+            opts.errors.push({ kind: "include", msg: `File ${params[0]} not found`, s: "Preprocessor error", wline: item });
             continue;
           }
           throw {
-            msg: `File ${params[0]} not found`,
+            kind: "include", msg: `File ${params[0]} not found`,
             s: item
           };
         }
@@ -276,11 +276,11 @@ export const prepro = async (V, opts = {}, fullfile, structs = {}) => {
       //console.log("endm")
       if (!macroDefine) {
         if (opts.relaxed && opts.errors) {
-          opts.errors.push({ msg: `ENDM without MACRO at line ${item.numline}`, s: "Preprocessor error", wline: item });
+          opts.errors.push({ kind: "directive", msg: `ENDM without MACRO at line ${item.numline}`, s: "Preprocessor error", wline: item });
           continue;
         }
         throw {
-          msg: `ENDM without MACRO at line ${item.numline}`,
+          kind: "directive", msg: `ENDM without MACRO at line ${item.numline}`,
           s: item
         };
       }
@@ -349,11 +349,11 @@ export const prepro = async (V, opts = {}, fullfile, structs = {}) => {
 
       if (!macroName) {
         if (opts.relaxed && opts.errors) {
-          opts.errors.push({ msg: `Bad macro name at line ${item.numline}`, s: "Preprocessor error", wline: item });
+          opts.errors.push({ kind: "directive", msg: `Bad macro name at line ${item.numline}`, s: "Preprocessor error", wline: item });
           continue;
         }
         throw {
-          msg: `Bad macro name at line ${item.numline}`,
+          kind: "directive", msg: `Bad macro name at line ${item.numline}`,
           s: item
         };
       }
@@ -363,11 +363,11 @@ export const prepro = async (V, opts = {}, fullfile, structs = {}) => {
       macroDefine = macroName.toUpperCase();
       if (macros[macroDefine]) {
         if (opts.relaxed && opts.errors) {
-          opts.errors.push({ msg: `Macro ${macroDefine} redefinition at line ${item.numline}`, s: "Preprocessor error", wline: item });
+          opts.errors.push({ kind: "redefined", msg: `Macro ${macroDefine} redefinition at line ${item.numline}`, s: "Preprocessor error", wline: item });
           continue;
         }
         throw {
-          msg: `Macro ${macroDefine} redefinition at line ${item.numline}`,
+          kind: "redefined", msg: `Macro ${macroDefine} redefinition at line ${item.numline}`,
           s: item,
         };
       }
@@ -379,33 +379,33 @@ export const prepro = async (V, opts = {}, fullfile, structs = {}) => {
     if (opcode === ".REPT") {
       if (!params?.[0]) {
         if (opts.relaxed && opts.errors) {
-          opts.errors.push({ msg: "No repeat count given", s: "Preprocessor error", wline: item });
+          opts.errors.push({ kind: "directive", msg: "No repeat count given", s: "Preprocessor error", wline: item });
           continue;
         }
         throw {
-          msg: "No repeat count given",
+          kind: "directive", msg: "No repeat count given",
           s: item
         };
       }
       reptCount = Parser.evaluate(params[0]);
       if (!reptCount || reptCount < 1) {
         if (opts.relaxed && opts.errors) {
-          opts.errors.push({ msg: "Bad repeat count given", s: "Preprocessor error", wline: item });
+          opts.errors.push({ kind: "directive", msg: "Bad repeat count given", s: "Preprocessor error", wline: item });
           continue;
         }
         throw {
-          msg: "Bad repeat count given",
+          kind: "directive", msg: "Bad repeat count given",
           s: item
         };
       }
       macroDefine = `*REPT${item.numline}`;
       if (macros[macroDefine]) {
         if (opts.relaxed && opts.errors) {
-          opts.errors.push({ msg: `Macro redefinition at line ${item.numline}`, s: "Preprocessor error", wline: item });
+          opts.errors.push({ kind: "redefined", msg: `Macro redefinition at line ${item.numline}`, s: "Preprocessor error", wline: item });
           continue;
         }
         throw {
-          msg: `Macro redefinition at line ${item.numline}`,
+          kind: "redefined", msg: `Macro redefinition at line ${item.numline}`,
           s: item,
         };
       }
@@ -424,11 +424,11 @@ export const prepro = async (V, opts = {}, fullfile, structs = {}) => {
   }
   if (macroDefine) {
     if (opts.relaxed && opts.errors) {
-      opts.errors.push({ msg: `MACRO ${macroDefine} has no appropriate ENDM`, s: "Preprocessor error" });
+      opts.errors.push({ kind: "directive", msg: `MACRO ${macroDefine} has no appropriate ENDM`, s: "Preprocessor error" });
       return [out, macros];
     }
     throw {
-      msg: `MACRO ${macroDefine} has no appropriate ENDM`,
+      kind: "directive", msg: `MACRO ${macroDefine} has no appropriate ENDM`,
       //s: item,
     };
   }

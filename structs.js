@@ -60,22 +60,22 @@ export const parseStructField = (text) => {
   if (!code) return null;
   const m = code.match(/^([A-Za-z_][A-Za-z0-9_]*)(?:\s*:\s*|\s+)(\.?[A-Za-z]+)\s*(.*)$/);
   if (!m) {
-    throw { msg: `Invalid struct field '${code}' (expected: name .byte | .word | .dword | .ds size | .tag Struct)` };
+    throw { kind: "directive", msg: `Invalid struct field '${code}' (expected: name .byte | .word | .dword | .ds size | .tag Struct)` };
   }
   const name = m[1];
   const type = m[2].toUpperCase();
   const rest = m[3].trim();
   if (Object.hasOwn(FIXED_SIZES, type)) {
-    if (rest) throw { msg: `Struct field '${name}': ${m[2]} takes no parameters (use .ds n for arrays)` };
+    if (rest) throw { kind: "directive", msg: `Struct field '${name}': ${m[2]} takes no parameters (use .ds n for arrays)` };
     return { name, kind: "fixed", size: FIXED_SIZES[type] };
   }
   if (SIZED.has(type)) {
-    if (!rest) throw { msg: `Struct field '${name}': ${m[2]} needs a size` };
-    if (rest.includes(",")) throw { msg: `Struct field '${name}': ${m[2]} takes a single size expression` };
+    if (!rest) throw { kind: "directive", msg: `Struct field '${name}': ${m[2]} needs a size` };
+    if (rest.includes(",")) throw { kind: "directive", msg: `Struct field '${name}': ${m[2]} takes a single size expression` };
     return { name, kind: "sized", expr: rest };
   }
   if (type === ".TAG") {
-    if (!IDENT.test(rest)) throw { msg: `Struct field '${name}': .tag needs a struct name` };
+    if (!IDENT.test(rest)) throw { kind: "directive", msg: `Struct field '${name}': .tag needs a struct name` };
     return { name, kind: "tag", tag: rest };
   }
   throw { msg: `Invalid struct field '${code}': unknown type '${m[2]}' (use .byte, .word, .dword, .ds or .tag)` };
@@ -89,7 +89,7 @@ export const parseStructField = (text) => {
  */
 export const startStruct = (name) => {
   if (!name || !IDENT.test(name)) {
-    throw { msg: `Invalid struct name '${name || ""}'` };
+    throw { kind: "directive", msg: `Invalid struct name '${name || ""}'` };
   }
   return { name, offset: "0", members: [], seen: new Set() };
 };
@@ -105,8 +105,8 @@ export const startStruct = (name) => {
  */
 export const addStructField = (st, field, structs, comment) => {
   const key = field.name.toUpperCase();
-  if (key === "SIZE") throw { msg: `Field name 'size' is reserved in struct ${st.name}` };
-  if (st.seen.has(key)) throw { msg: `Duplicate field '${field.name}' in struct ${st.name}` };
+  if (key === "SIZE") throw { kind: "directive", msg: `Field name 'size' is reserved in struct ${st.name}` };
+  if (st.seen.has(key)) throw { kind: "directive", msg: `Duplicate field '${field.name}' in struct ${st.name}` };
   st.seen.add(key);
 
   const full = `${st.name}.${field.name}`;
@@ -118,11 +118,11 @@ export const addStructField = (st, field, structs, comment) => {
     size = String(field.size);
   } else if (field.kind === "sized") {
     const folded = foldConstant(field.expr);
-    if (folded !== null && folded < 0) throw { msg: `Struct field '${field.name}': size must not be negative` };
+    if (folded !== null && folded < 0) throw { kind: "directive", msg: `Struct field '${field.name}': size must not be negative` };
     size = folded !== null ? String(folded) : field.expr;
   } else {
     const inner = structs[field.tag.toUpperCase()];
-    if (!inner) throw { msg: `Unknown struct '${field.tag}' in .tag (define it before use)` };
+    if (!inner) throw { kind: "directive", msg: `Unknown struct '${field.tag}' in .tag (define it before use)` };
     size = `${inner.name}.size`;
     for (const member of inner.members) {
       lines.push(` ${full}.${member}: EQU ${full}+${inner.name}.${member} ;${comment}`);

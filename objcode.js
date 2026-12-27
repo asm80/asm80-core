@@ -132,7 +132,7 @@ export const objCode = (V, vars, opts, moduleName="noname") => {
     // Merge .frame_indirect queue into opts.frames
     for (const { symbol, sig } of (opts.frameIndirectQueue || [])) {
         if (!opts.frames?.[symbol]) {
-            throw { msg: `.frame_indirect for ${symbol} has no corresponding .frame` }
+            throw { kind: "directive", msg: `.frame_indirect for ${symbol} has no corresponding .frame` }
         }
         opts.frames[symbol].indirect.push(sig)
     }
@@ -341,7 +341,7 @@ const addModule = (mod, st, out) => {
     for (let seg in mod.seglen) {
         const norm = normalizeSegment(seg)
         if (typeof addrBySegment[norm] === "undefined") {
-            throw {msg:"Unknown segment "+norm}
+            throw {kind: "link", msg:"Unknown segment "+norm}
         }
         moduleBaseBySegment[norm] = addrBySegment[norm]
     }
@@ -349,12 +349,12 @@ const addModule = (mod, st, out) => {
     for (let k in mod.exports) {
         let v = {...mod.exports[k]}
         if (typeof st.resolves[k] == "undefined") {
-            throw {msg:"Variable "+k+" is not resolved"}
+            throw {kind: "undefined", msg:"Variable "+k+" is not resolved"}
         }
         if (v.seg) {
             const seg = normalizeSegment(v.seg)
             if (typeof moduleBaseBySegment[seg] === "undefined") {
-                throw {msg:"Unknown segment "+seg}
+                throw {kind: "link", msg:"Unknown segment "+seg}
             }
             v.seg = seg
             // Exported addresses are module-relative; convert to absolute by
@@ -368,7 +368,7 @@ const addModule = (mod, st, out) => {
     for (let s of mod.code) {
         const seg = normalizeSegment(s.segment)
         if (typeof addrBySegment[seg] === "undefined") {
-            throw {msg:"Unknown segment "+seg}
+            throw {kind: "link", msg:"Unknown segment "+seg}
         }
         s.segment = seg
         let addr = addrBySegment[seg]
@@ -380,7 +380,7 @@ const addModule = (mod, st, out) => {
         if (s.rel) {
             const relseg = normalizeSegment(s.relseg)
             if (typeof moduleBaseBySegment[relseg] === "undefined") {
-                throw {msg:"Unknown relocation segment "+relseg}
+                throw {kind: "link", msg:"Unknown relocation segment "+relseg}
             }
             s.relseg = relseg
             // Internal relocations are module-relative and must use the module
@@ -439,7 +439,7 @@ export const linkModules = (data, modules, library) => {
         const resolved = resolves[name]
         if (!resolved || !resolved.seg) return
         if (normalizeSegment(resolved.seg) !== hinted) {
-            throw {msg:`External ${name} expected in ${hinted}, but resolved in ${normalizeSegment(resolved.seg)}`}
+            throw {kind: "link", msg:`External ${name} expected in ${hinted}, but resolved in ${normalizeSegment(resolved.seg)}`}
         }
     }
     const resolveModule = (mod) => {
@@ -456,7 +456,7 @@ export const linkModules = (data, modules, library) => {
 
         for (let k in mod.exports) {
             if (resolves[k]) {
-                throw {msg:"Variable "+k+" is already defined"}
+                throw {kind: "link", msg:"Variable "+k+" is already defined"}
             }
             const exported = {...mod.exports[k]}
             if (exported.seg) exported.seg = normalizeSegment(exported.seg)
@@ -478,7 +478,7 @@ export const linkModules = (data, modules, library) => {
             //add module to the module list
             modules.push(mod)
         } else {
-            throw {msg:"PASS1 Unresolved external "+name}
+            throw {kind: "undefined", msg:"PASS1 Unresolved external "+name}
         }
     }
 
@@ -515,7 +515,7 @@ export const linkModules = (data, modules, library) => {
     for (let k in rawSegments) {
         const seg = normalizeSegment(k)
         if (typeof explicitBaseBySegment[seg] !== "undefined") {
-            throw {msg:"Duplicate segment base for "+seg}
+            throw {kind: "link", msg:"Duplicate segment base for "+seg}
         }
         explicitBaseBySegment[seg] = parseInt(rawSegments[k])
     }
@@ -570,7 +570,7 @@ export const linkModules = (data, modules, library) => {
         if (mod) {
             state = addModule(mod, state, out)
         } else {
-            throw {msg:"Unresolved external "+name}
+            throw {kind: "undefined", msg:"Unresolved external "+name}
         }
     }
     */
@@ -582,7 +582,7 @@ export const linkModules = (data, modules, library) => {
                 if (resolves[s.ext]) {
                     s.resolved = resolves[s.ext].addr
                 } else {
-                    throw {msg:"Unresolved external "+s.ext}
+                    throw {kind: "undefined", msg:"Unresolved external "+s.ext}
                 }
             }
         }
@@ -604,13 +604,13 @@ export const linkModules = (data, modules, library) => {
                 let disp = s.resolved - (s.addr + s.lens.length)
                 if (s.lens.length - s.wia >= 2) {
                     // 16-bit relative offset (e.g. 6809 long branches)
-                    if (disp > 32767 || disp < -32768) throw {msg: "Relative jump out of range"}
+                    if (disp > 32767 || disp < -32768) throw {kind: "range", msg: "Relative jump out of range"}
                     const n = disp < 0 ? 65536 + disp : disp
                     s.lens[s.wia] = n >> 8
                     s.lens[s.wia + 1] = n & 0xFF
                 } else {
                     // 8-bit relative offset
-                    if (disp > 127 || disp < -128) throw {msg: "Relative jump out of range"}
+                    if (disp > 127 || disp < -128) throw {kind: "range", msg: "Relative jump out of range"}
                     s.lens[s.wia] = disp < 0 ? 256 + disp : disp
                 }
                 delete s.resolved

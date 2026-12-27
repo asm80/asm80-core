@@ -1,4 +1,5 @@
 import { M6809 } from "./m6809.js";
+import { rangeError } from "../errkind.js";
 
 const h6309Extensions = {
   //          0        1       2       3      4      5       6     7
@@ -344,8 +345,8 @@ function parseOpcode(s, vars, Parser, opts) {
       s.isRelJump = true;
       parserfunc = function (vars) {
         const n = Parser.evaluate(p1, vars) - vars._PC - 2;
-        if (n > 127) throw { msg: "Target out of range, diff is " + n, s: s };
-        if (n < -128) throw { msg: "Target out of range, diff is " + n, s: s };
+        if (n > 127) throw { kind: "range", msg: "Target out of range, diff is " + n, s: s };
+        if (n < -128) throw { kind: "range", msg: "Target out of range, diff is " + n, s: s };
         return n < 0 ? 256 + n : n;
       };
     }
