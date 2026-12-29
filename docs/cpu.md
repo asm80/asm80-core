@@ -24,6 +24,7 @@ This directory contains CPU-specific modules for the ASM80 assembler. Each modul
 - **File Extension**: ".a65"
 - **Endianness**: Little endian
 - **Features**: 6502 instruction set, 65C02 extensions, illegal opcodes, comprehensive addressing modes
+- **Chip variants** (`.cpu <name>`, file-wide): `6502`/none = legacy, accepts every opcode (65C02 use gives a warning, because those opcodes jam a real NMOS chip); `nmos` = documented NMOS only; `6502x` = NMOS + undocumented; `65c02` (alias `r65c02`) = CMOS incl. `RMB`/`SMB`/`BBR`/`BBS`; `w65c02` = + `WAI`/`STP`. Instructions outside the chosen variant fail with `X is not available on <variant>`. `BBRn`/`BBSn zp,target` are 3 bytes.
 
 ### m6800.js
 **Motorola 6800 Processor**

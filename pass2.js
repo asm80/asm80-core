@@ -281,6 +281,7 @@ export const pass2 = (vx, opts) => {
 
         vars._PC = op.addr;
         //console.log(vars._PC,op);
+        if (op.cpuWarning) pushMessage(opts, "warning", op.cpuWarning, op);
 
         //try to count symbols usage
         // usage in param 1
