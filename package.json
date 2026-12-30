@@ -36,6 +36,7 @@
     "test:report:text": "c8 report --reporter=text",
     "test:fast": "qunit",
     "test:z180": "qunit test/asm-z180.js",
+    "test:z80n": "qunit test/asm-z80n.js",
     "test:z80": "qunit test/asm-z80.js",
     "release": "npm version minor -m \"Release %s\" && git push --follow-tags",
     "release:patch": "npm version patch -m \"Release %s\" && git push --follow-tags"

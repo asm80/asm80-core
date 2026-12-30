@@ -85,6 +85,22 @@ This directory contains CPU-specific modules for the ASM80 assembler. Each modul
   - `OTIM` / `OTDM` / `OTIMR` / `OTDMR` — block output with increment/decrement
 - **Implementation**: Wrapper over `z80.js` — Z80 instructions delegate to `Z80.parseOpcode`; Z180 extensions are handled as special cases before delegation.
 
+### z80n.js
+**ZX Spectrum Next Z80N Processor**
+- **CPU ID**: "z80n"
+- **File Extension**: ".z80n"
+- **Endianness**: Little endian (except the `PUSH nn` operand, which is big endian)
+- **Features**: Strict superset of Z80 — all Z80 instructions are valid. Adds the Next extension opcodes (all ED-prefixed):
+  - `SWAPNIB`, `MIRROR A`, `TEST n`, `MUL D,E`, `OUTINB`
+  - `BSLA`/`BSRA`/`BSRL`/`BSRF`/`BRLC DE,B` (barrel shifter)
+  - `ADD HL|DE|BC,A` and `ADD HL|DE|BC,nn`
+  - `PUSH nn`
+  - `NEXTREG n,n` / `NEXTREG n,A` / `NEXTREG A,n` (the last one needs core 3.03+ on the Next)
+  - `PIXELDN`, `PIXELAD`, `SETAE`, `JP (C)`
+  - `LDIX`, `LDWS`, `LDDX`, `LDIRX`, `LDPIRX`, `LDDRX`
+- **Implementation**: Wrapper over `z80.js` (same pattern as `z180.js`): Next extensions are handled as special cases before delegation, an `ADD`/`PUSH` operand that is not a register is taken as an immediate. Encodings: https://wiki.specnext.com/index.php/Extended_Z80_instruction_set
+- **Not covered**: the Z80 emulator does not execute these opcodes, there is no NEX output, and the `z80n` T-states are not tabulated.
+
 ### c65816.js
 **WDC 65816 Processor**
 - **CPU ID**: "c65816"
