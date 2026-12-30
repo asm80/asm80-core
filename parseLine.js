@@ -282,6 +282,16 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
       return s;
     }
 
+    if (s.opcode === ".CPU") {
+      // CPU modules with chip variants (6502 family) pick the variant from `.cpu <name>`;
+      // other names are ignored here (the host chooses the CPU module itself).
+      const variant = opts.assembler && opts.assembler.resolveVariant
+        ? opts.assembler.resolveVariant(s.params && s.params[0])
+        : null;
+      if (variant) opts.cpuVariant = variant;
+      return s;
+    }
+
     if (s.opcode === ".PRAGMA") {
       opts.PRAGMAS = opts.PRAGMAS || [];
       opts.PRAGMAS.push(s.params[0].toUpperCase());

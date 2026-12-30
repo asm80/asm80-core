@@ -1,3 +1,73 @@
+import { rangeError } from "../errkind.js";
+
+/*
+ * Chip variants (selected with `.cpu <name>`, see resolveVariant):
+ *   legacy  no variant selected (.a65 without `.cpu`, or `.cpu 6502`): every opcode in the table is
+ *           accepted as before; instructions outside the documented NMOS set raise a warning.
+ *   nmos    documented NMOS 6502 only.
+ *   6502x   NMOS + undocumented ("illegal") opcodes.
+ *   65c02   CMOS 65C02 incl. Rockwell/WDC bit instructions (RMB, SMB, BBR, BBS).
+ *   w65c02  65C02 + WAI and STP (WDC W65C02S).
+ */
+
+/** Undocumented NMOS mnemonics. */
+const NMOS_UNDOCUMENTED = new Set([
+  "SLO", "RLA", "SRE", "RRA", "SAX", "LAX", "DCP", "ISC",
+  "ANC", "ALR", "ARR", "XAA", "AXS", "AHX", "SHY", "SHX", "TAS", "LAS",
+]);
+
+const BIT_OPS = [0, 1, 2, 3, 4, 5, 6, 7];
+/** Mnemonics that exist only on the 65C02 (WAI/STP only on the WDC part, see WDC_ONLY). */
+const CMOS_MNEMONICS = new Set([
+  "BRA", "PHX", "PHY", "PLX", "PLY", "STZ", "TRB", "TSB",
+  ...BIT_OPS.flatMap((n) => [`RMB${n}`, `SMB${n}`, `BBR${n}`, `BBS${n}`]),
+]);
+const WDC_ONLY = new Set(["WAI", "STP"]);
+
+/**
+ * Addressing modes (indexes into the opcode rows) that the 65C02 added to mnemonics that
+ * exist on the NMOS part. 0 = implied and 1 = accumulator (INC A / DEC A), 2 = immediate,
+ * 4 = abs,X, 7 = zp,X, 13 = (zp), 14 = (abs,X).
+ */
+const CMOS_MODES = {
+  ADC: [13], AND: [13], CMP: [13], EOR: [13], LDA: [13], ORA: [13], SBC: [13], STA: [13],
+  BIT: [2, 4, 7], INC: [0, 1], DEC: [0, 1], JMP: [14],
+};
+
+const VARIANT_ALIASES = {
+  "6502": "legacy", c6502: "legacy",
+  nmos: "nmos", nmos6502: "nmos",
+  "6502x": "6502x",
+  "65c02": "65c02", r65c02: "65c02", c65c02: "65c02",
+  w65c02: "w65c02", "65c02s": "w65c02",
+};
+
+const VARIANT_LABEL = { nmos: "NMOS 6502", "6502x": "6502x", "65c02": "65C02", w65c02: "W65C02" };
+
+/**
+ * Tells why a mnemonic / addressing mode is not part of the chosen variant.
+ * @param {string} variant - Variant id (see resolveVariant).
+ * @param {string} mnemonic - Upper-case mnemonic.
+ * @param {number} [mode] - Addressing mode index; omitted for the mnemonic-only check.
+ * @returns {string|null} Reason text (with the `.cpu` name that enables it), or null when the variant has it.
+ */
+const unavailable = (variant, mnemonic, mode) => {
+  const cmos = variant === "65c02" || variant === "w65c02";
+  if (NMOS_UNDOCUMENTED.has(mnemonic)) {
+    return variant === "6502x" || variant === "legacy" ? null : "undocumented NMOS instruction, use .cpu 6502x";
+  }
+  if (WDC_ONLY.has(mnemonic)) {
+    return variant === "w65c02" ? null : "W65C02 instruction, use .cpu w65c02";
+  }
+  if (CMOS_MNEMONICS.has(mnemonic)) {
+    return cmos ? null : "65C02 instruction, use .cpu 65c02";
+  }
+  if (mode !== undefined && CMOS_MODES[mnemonic] && CMOS_MODES[mnemonic].includes(mode)) {
+    return cmos ? null : "65C02 addressing mode, use .cpu 65c02";
+  }
+  return null;
+};
+
 export const C6502 = {
   endian:false,
   cpu:"c6502",
@@ -72,6 +142,8 @@ export const C6502 = {
     BBS7:[  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,0xfF,  -1,  -1],
     //    imp  ima imm  abs  abx  aby   zpg  zpx  zpy  ind  izx  izy  rel  izp
     TRB: [  -1,  -1,  -1,0x1C,  -1,  -1,0x14,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1],
+    WAI: [0xcb,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1],
+    STP: [0xdb,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1],
     TSB: [  -1,  -1,  -1,0x0C,  -1,  -1,0x04,  -1,  -1,  -1,  -1,  -1,  -1,  -1,  -1],
     STZ: [  -1,  -1,  -1,0x9C,0x9E,  -1,0x64,0x74,  -1,  -1,  -1,  -1,  -1,  -1,  -1],
 
@@ -143,9 +215,30 @@ export const C6502 = {
   "steptab": [1,1,2,3,3,3,2,2,2,3,2,2,2,2,3],
 
 
+  /**
+   * Maps a `.cpu` operand to a chip variant id.
+   * @param {string} name - Operand of `.cpu` (case-insensitive).
+   * @returns {string|null} `legacy`, `nmos`, `6502x`, `65c02`, `w65c02`, or null for names that are not 6502 variants.
+   */
+  resolveVariant: function (name) {
+    if (typeof name !== "string") return null;
+    return VARIANT_ALIASES[name.trim().toLowerCase()] || null;
+  },
+
   parseOpcode: function (s, vars, Parser, opts) {
     var ax = C6502.set[s.opcode];
     var addr, p1, p2, ins, lens, zptest;
+    const variant = (opts && opts.cpuVariant) || "legacy";
+    // Rejects (strict variants) or flags (legacy) a mnemonic / mode outside the chosen chip.
+    const gate = (mode) => {
+      const why = unavailable(variant, s.opcode, mode);
+      if (!why) return;
+      if (variant !== "legacy") {
+        throw s.opcode + " is not available on " + VARIANT_LABEL[variant] + ": " + why + " at line " + s.numline;
+      }
+      // Legacy: keep assembling, but a 65C02 opcode jams a real NMOS chip, so say so.
+      if (!s.cpuWarning) s.cpuWarning = s.opcode + " is not available on the NMOS 6502 (" + why + ")";
+    };
     const hasZpSegSymbol = (expr) => {
       if (!vars || !expr) return false;
       try {
@@ -157,6 +250,26 @@ export const C6502 = {
     };
     if (ax) {
       lens=[];
+      gate();
+
+      // BBRn / BBSn zp,target: 3 bytes (opcode, zero-page address, relative displacement from the next instruction)
+      if (/^BB[RS][0-7]$/.test(s.opcode) && s.params && s.params.length === 2) {
+        const zp = s.params[0];
+        const target = s.params[1];
+        lens[0] = ax[12];
+        lens[1] = function(vars){return Parser.evaluate(zp,vars);};
+        lens[2] = function(vars){
+          const disp = Parser.evaluate(target,vars) - vars._PC - 3;
+          if (disp > 127 || disp < -128) throw rangeError("Target is out of relative jump reach");
+          return disp < 0 ? 256 + disp : disp;
+        };
+        s.admode = 12;
+        s.lens = lens;
+        s.bytes = 3;
+        s.wia = 1;
+        s.isRelJump = true;
+        return s;
+      }
       //addr decision
       //    imp  ima imm  abs  abx  aby   zpg  zpx  zpy  ind  izx  izy  rel
 
@@ -346,7 +459,11 @@ export const C6502 = {
         throw "Bad addressing mode at line "+s.numline;
       }
 
+      // INC A / DEC A are the implied (bare) opcodes of INC / DEC
+      if (addr === 1 && ax[1] === -1 && ax[0] !== -1 && (s.opcode === "INC" || s.opcode === "DEC")) addr = 0;
+
       lens[0] = ax[addr];
+      if (lens[0] !== -1 && lens[0] !== null) gate(addr);
 
 
       if(lens[0]===null || lens[0] == "-1") {
