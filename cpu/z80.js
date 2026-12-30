@@ -1,8 +1,23 @@
 import { rangeError } from "../errkind.js";
+import { Z80N_MNEMONICS, parseZ80NOpcode } from "./z80n.js";
 export const Z80 = {
   endian:false,
   cpu:"z80",
   ext:"z80",
+
+  /**
+   * Maps a `.cpu` operand to a Z80 variant id.
+   * @param {string} name - Operand of `.cpu` (case-insensitive).
+   * @returns {string|null} "z80n" (ZX Spectrum Next extensions), "z80" (plain Z80), or null
+   *   for names that are not Z80 variants.
+   */
+  resolveVariant: function (name) {
+    if (typeof name !== "string") return null;
+    const variant = name.trim().toLowerCase();
+    if (variant === "z80n") return "z80n";
+    if (variant === "z80") return "z80";
+    return null;
+  },
   set: {
     // 0 nebo 1 parametr
     //         0     1     2       3      4      5     6       7      8      9     10    11     12    13
@@ -103,6 +118,23 @@ set2: {
  */
 
   parseOpcode: function(s, vars, Parser, opts) {
+
+    // Z80N (`.cpu z80n`): the Next extension mnemonics and the Z80N-only ADD/PUSH forms
+    // are handled before the Z80 table; Z80N is a strict superset of Z80.
+    const variant = (opts && opts.cpuVariant) || "z80";
+    if (Z80N_MNEMONICS[s.opcode]) {
+      if (variant !== "z80n") {
+        const cpuName = (opts && opts.assembler && opts.assembler.cpu ? opts.assembler.cpu : "z80").toUpperCase();
+        throw s.opcode + " is not available on the " + cpuName + ": Z80N instruction" +
+          (cpuName === "Z180" ? "" : ", use .cpu z80n") + " at line " + s.numline;
+      }
+      const z80n = parseZ80NOpcode(s, vars, Parser);
+      if (z80n) return z80n;
+    }
+    if (variant === "z80n") {
+      const z80n = parseZ80NOpcode(s, vars, Parser);
+      if (z80n) return z80n;
+    }
 
     var R8 = function(reg) {
       var n = ["B","C","D","E","H","L","~","A"].indexOf(reg.toUpperCase());

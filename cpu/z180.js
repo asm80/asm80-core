@@ -79,6 +79,9 @@ export const Z180 = {
   ...Z80,
   cpu: "z180",
   ext: "z180",
+  // Z180 is not a Z80N target: `.cpu z80n` has no meaning here (Z80 would otherwise
+  // pick up the Next extensions from opts.cpuVariant).
+  resolveVariant: function () { return null; },
   set: { ...Z80.set, ...z180Extensions },
   parseOpcode,
 };
