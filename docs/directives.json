@@ -33,7 +33,7 @@
   },
   {
     "name": "ORG",
-    "function": "Origin - sets the program counter (PC) to the specified address."
+    "function": "Origin - sets the program counter (PC) to the specified address. Also written as * = addr. Not allowed in module mode."
   },
   {
     "name": "EQU",
@@ -54,6 +54,22 @@
   {
     "name": "DS",
     "function": "Define Storage - reserves the specified number of bytes without initializing them."
+  },
+  {
+    "name": "DEFM",
+    "function": "Define Message - stores text bytes when the first operand is a quoted string (same as DB); with a numeric operand reserves storage (same as DS, for backward compatibility)."
+  },
+  {
+    "name": "HEX",
+    "function": "Hexadecimal Bytes (6502 family) - stores an even number of hexadecimal digits with optional comma separators and no $ prefix, e.g. HEX 00ff,12. User macros take precedence."
+  },
+  {
+    "name": "DFB",
+    "function": "Define Byte (6502 family) - same as DB. User macros take precedence."
+  },
+  {
+    "name": "DA",
+    "function": "Define Address (6502 family) - same as DW, stores 16-bit addresses. User macros take precedence."
   },
   {
     "name": "RMB",
