@@ -1,3 +1,4 @@
+import { buildBinaryImage, runVerification } from "./utils/verify.js";
 // this is a main file, you know...
 
 import { errKind } from "./errkind.js";
@@ -84,6 +85,7 @@ export const compile = async (source, fileSystem, opts = {assembler:null}, filen
 
     metacode[1]["__PRAGMAS"] = opts.PRAGMAS;
 
+    delete opts.verifyChecks;
     // pass 2: assign addresses to labels and evaluate expressions
     //        (this pass is not repeated)
     // It should be all resolved aftrer the 2nd pass
@@ -103,8 +105,34 @@ export const compile = async (source, fileSystem, opts = {assembler:null}, filen
 
     let vars = metacode[1];
     if (vars && typeof vars.__PRAGMAS !== "undefined" && vars.__PRAGMAS.indexOf("MODULE") != -1) {
+      Object.defineProperty(opts, "verifySourceFile", { value: filename, configurable: true, writable: true });
       let obj = objCode(metacode[0],metacode[1],opts,filename)
       out.obj = obj;
+    }
+
+    if (!out.obj && opts.verifyChecks && opts.verifyChecks.length &&
+        !opts.skipVerify && typeof fileSystem.readFile === "function") {
+      const previousErrors = [...parsePhaseErrors, ...(opts.relaxed ? (opts.errors || []) : [])];
+      if (previousErrors.length === 0) {
+        let image;
+        try {
+          image = buildBinaryImage(out.dump, opts);
+        } catch (e) {
+          opts.WLINE = opts.verifyChecks[0].wline;
+          throw { ...e, s: opts.WLINE };
+        }
+        const checked = await runVerification(opts.verifyChecks, image, fileSystem);
+        opts.messages.push(...checked.messages);
+        if (checked.errors.length) {
+          if (opts.relaxed) {
+            opts.errors.push(...checked.errors);
+          } else {
+            const first = checked.errors[0];
+            opts.WLINE = first.wline;
+            throw first;
+          }
+        }
+      }
     }
 
     if (opts.relaxed) {
@@ -242,9 +270,45 @@ const link = async (linkList, fileSystem, name="noname") => {
 
   linkList.endian = endian;
 
-  return linkModules(linkList, modules, library);
+  const linked = linkModules(linkList, modules, library);
+  return verifyLinked(linked, fileSystem);
 }
 
+
+/**
+ * Checks a linked result against reference files declared by .verify in its modules.
+ * Results without verification directives are returned unchanged.
+ * @param {Object} linked - Result of linkModules()
+ * @param {Object} fileSystem - Filesystem interface used to read reference files
+ * @returns {Promise<Object>} The linked result with build messages
+ */
+export const verifyLinked = async (linked, fileSystem) => {
+  const verification = linked && linked.verification;
+  if (!verification) return linked;
+  const messages = [];
+  const errors = [];
+  if (fileSystem && typeof fileSystem.readFile === "function") {
+    for (const check of verification.checks) {
+      const ranges = { BINFROM: check.BINFROM ?? null, BINTO: check.BINTO ?? null };
+      let image;
+      try {
+        image = buildBinaryImage(verification.sources, ranges);
+      } catch (e) {
+        errors.push({ ...e, s: check.wline, wline: check.wline });
+        break;
+      }
+      const checked = await runVerification([check], image, fileSystem);
+      messages.push(...checked.messages);
+      errors.push(...checked.errors);
+    }
+  }
+  delete linked.verification;
+  linked.messages = messages;
+  if (errors.length) {
+    throw { kind: errors[0].kind, msg: errors[0].msg, s: errors[0].s, wline: errors[0].wline, messages };
+  }
+  return linked;
+};
 
 /**
  * Main assembler interface object
@@ -256,6 +320,7 @@ export const asm = {
   compile,
   compileFromFile,
   link,
+  verifyLinked,
   cpus,
   buildLibrary,
   resolveLibrary,

@@ -116,6 +116,30 @@ Promise resolving to linked program object
   - `files: [{ id, path }]`
   - `lineStarts: [{ addr, fileId, line, comment? }]`
 
+### Verifying against a reference binary
+
+`.verify "file" [, offset] [, strict]` emits no code. After pass 2, `compile()`
+builds a flat image and reads the raw reference with `fileSystem.readFile(file, true)`.
+The image uses inclusive `BINFROM` / `BINTO` boundaries, or the lowest and highest
+generated addresses by default. Gaps are zero-filled and later bytes overwrite earlier ones.
+
+A match adds an `info` message with the byte count and SHA-1. A mismatch or size
+difference adds `warning` messages, or fails the build with `strict`. Verification
+messages carry `verify: true`. References are never interpreted as containers.
+
+Options:
+- `skipVerify: true` disables verification for a single-file compilation.
+- `includeVerifySources: true` stores a source map (`verifyMap`) in a module object
+  even when that module has no `.verify` directive.
+
+Verification is also inert when the filesystem provides no `readFile` function.
+
+In `.pragma module` sources, checks are stored in the object file and run after
+linking. `asm.link()` reads the reference through its filesystem and returns the
+linked result with a `messages` array. Callers of the synchronous `linkModules()`
+can pass its result to `asm.verifyLinked(linked, fileSystem)` (also a named export),
+which performs the deferred checks and removes the intermediate `verification` data.
+
 ### `lmap(result)`
 
 Exports linked debug metadata as a sidecar text map.

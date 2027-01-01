@@ -192,6 +192,10 @@
     "function": "Entry Point - defines the program entry point address."
   },
   {
+    "name": ".VERIFY",
+    "function": "Verify - compares the assembled or linked flat binary with a reference file: .verify \"file\" [, offset] [, strict]. A mismatch is a warning, or a build error with strict."
+  },
+  {
     "name": ".BINFROM",
     "function": "Binary From - sets the start address for binary output."
   },

@@ -105,6 +105,12 @@ General utility functions for data processing and formatting.
   - **Returns:** 8-character uppercase hex string
   - **Usage:** Used for 32-bit value formatting
 
+### verify.js
+
+Builds the flat binary image, computes SHA-1 without host-specific APIs, and
+compares the image with reference files for the `.verify` directive.
+See [asm.md](./asm.md) for the compilation and linking interface.
+
 ## Usage Examples
 
 ```javascript
