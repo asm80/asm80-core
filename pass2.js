@@ -11,7 +11,7 @@ const TNUMBER = 0, TOP1 = 1, TOP2 = 2, TVAR = 3;
  * Throws {msg} when the expression violates address arithmetic rules
  * (sum of two relocatable symbols, or difference of different-segment symbols).
  */
-const resolveEquSegment = (exprStr, vars) => {
+const resolveEquSegment = (exprStr, vars, currentSegment) => {
     const parsed = Parser.parse(exprStr);
     const stack = [];
     for (const item of parsed.tokens) {
@@ -23,7 +23,11 @@ const resolveEquSegment = (exprStr, vars) => {
             if (name[0] === "<" || name[0] === ">") {
                 stack.push(null);
             } else {
-                stack.push(vars[name + "$$seg"] || null);
+                if (name === "_PC") {
+                    stack.push(currentSegment || "CSEG");
+                } else {
+                    stack.push(vars[name + "$$seg"] || null);
+                }
             }
         } else if (item.type_ === TOP2) {
             const right = stack.pop();
@@ -390,7 +394,7 @@ export const pass2 = (vx, opts) => {
             s: op
           };
           vars[op.label] = Parser.evaluate(op.params[0], vars);
-          const equSeg = resolveEquSegment(op.params[0], vars);
+          const equSeg = resolveEquSegment(op.params[0], vars, op.segment);
           if (equSeg !== null) vars[op.label + "$$seg"] = equSeg;
           continue;
         }
