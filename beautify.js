@@ -133,7 +133,13 @@ export const beautify = async (s, opts = {}) => {
         ln += " ";
       }
       if (op.params) {
-        ln += op.params + " ";
+        // HEX operands are written without the $ prefixes used by the translated DB.
+        if (!autoCase && String(displayOpcode || "").toUpperCase() === "HEX" &&
+            op.opcode === "DB" && String(op.label || "").toUpperCase() !== "HEX") {
+          ln += op.params.map((p) => p.replace(/^\$/, "")).join(",") + " ";
+        } else {
+          ln += op.params + " ";
+        }
       }
       if (op.remark) {
         ln += ";" + op.remark;

@@ -56,6 +56,12 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
     s._dp = 0;
     s.params = [];
 
+    // Legacy origin syntax: * = expr
+    const starOrigin = t.match(/^\s*\*\s*=(.*)/);
+    if (starOrigin) {
+      t = "ORG " + starOrigin[1];
+    }
+
     //special EQU format as "label = value"
     let oo = t.match(/^\s*(\=)\s*(.*)/);
     if (oo) {
@@ -84,9 +90,10 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
         t = t.replace(/\"(.*?)\"/g, (n) => "00ss" + btoax(n) + "!");
       }
 
-      while (t.match(/\'(.*?)\'/g)) {
+      const singleQuoted = /'((?:[^'\n\r]|'')*)'/g;
+      while (t.match(singleQuoted)) {
         //console.log(t)
-        t = t.replace(/\'(.*?)\'/g, (n) => "00ss" + btoax('"' + n.substr(1, n.length - 2) + '"') + "!");
+        t = t.replace(singleQuoted, (n, content) => "00ss" + btoax('"' + content.replace(/''/g, "'") + '"') + "!");
       }
 
       while (t.match(/\{(.*?)\}/g)) {
@@ -240,7 +247,9 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
       return s;
     }
     if (s.opcode === "DEFM") {
-      s.opcode = "DS";
+      // A quoted operand defines message bytes; a numeric operand retains the DS alias.
+      const first = s.params && s.params[0];
+      s.opcode = first && (first[0] === '"' || first[0] === "'") ? "DB" : "DS";
       return s;
     }
     if (s.opcode === ".DS") {
@@ -407,6 +416,53 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
 
     if (macros[s.opcode]) {
       s.macro = s.opcode;
+      return s;
+    }
+
+    // Merlin data directives (6502 family); user macros take precedence.
+    if (opts.assembler && opts.assembler.cpu === "c6502" &&
+        (s.opcode === "HEX" || s.opcode === "DFB" || s.opcode === "DA")) {
+      const groups = (s.params || []).map((p) => p.trim());
+      const validHex = s.opcode === "HEX" && groups.length > 0 &&
+        groups.every((p) => /^(?:[0-9a-fA-F]{2})+$/.test(p));
+
+      // Preserve previously valid uncoloned labels, e.g. "DA EQU 1".
+      if (!validHex && !s.label && !opts.stopFlag && s.params && s.params.length > 0) {
+        const legacy = JSON.parse(JSON.stringify(s));
+        legacy.addr = null;
+        legacy.bytes = 0;
+        legacy.oldline = s.line;
+        delete legacy.opcode;
+        legacy.params[0] = legacy.params[0].indexOf(":=") === 0
+          ? ".SET" + legacy.params[0].substr(2)
+          : legacy.params[0];
+        legacy.line = s.opcode + ": " + legacy.params.join();
+        if (s.remark) legacy.line += " ;" + s.remark;
+        try {
+          const parsed = parseLineCore(legacy, macros, {...opts, stopFlag: true, olds: s, relaxed: false});
+          if (parsed && parsed.opcode) return parsed;
+        } catch (e) {
+          // Not a legacy label; parse as a Merlin directive below.
+        }
+      }
+
+      if (s.opcode === "HEX") {
+        if (!validHex) {
+          throw {
+            kind: "syntax",
+            msg: "HEX requires an even number of hexadecimal digits (optional comma separators, no $ prefix)",
+            s: s
+          };
+        }
+        const digits = groups.join("");
+        s.params = digits.match(/../g).map((h) => "$" + h);
+        s.paramstring = s.params.join(",");
+        s.opcode = "DB";
+      } else if (s.opcode === "DFB") {
+        s.opcode = "DB";
+      } else {
+        s.opcode = "DW";
+      }
       return s;
     }
 
