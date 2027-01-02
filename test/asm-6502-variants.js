@@ -145,3 +145,11 @@ QUnit.test("variant is per compile, not sticky", async (assert) => {
   assert.equal(r.error, null);
   assert.equal(r.messages.length, 1, "next compile without .cpu is legacy again (warns)");
 });
+
+// asm80-core#40: a user macro named like an instruction of another variant wins over the variant gate.
+QUnit.test("strict variant: user macro named like a gated 65C02 mnemonic still expands", async (assert) => {
+  const src = "\t.cpu 6502x\n\t.org 0x8000\nSTZ\t.macro\n\tnop\n\t.endm\n\tSTZ\n\trts\n";
+  assert.equal(await bytesOf(src), "EA 60");
+  const r = await build("\t.cpu 6502x\n\t.org 0x8000\n\tstz 0x10\n");
+  assert.ok(r.error && /STZ is not available on 6502x/.test(r.error.msg), "without a macro the gate still rejects");
+});

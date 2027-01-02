@@ -389,12 +389,15 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
     try {
       ax = opts.assembler.parseOpcode(s, {}, Parser, opts);
     } catch (e) {
-      throw {
-        // CPU operand parsers throw plain strings; whatever they reject is an operand/syntax error
-        ...errKind(e, "syntax"),
-        msg: e && e.msg !== undefined ? e.msg : e,
-        s: s
-      };
+      // A mnemonic that exists only on another chip variant does not hide a user macro of the same name
+      if (!(e && e.unavailable && macros[s.opcode])) {
+        throw {
+          // CPU operand parsers throw plain strings; whatever they reject is an operand/syntax error
+          ...errKind(e, "syntax"),
+          msg: e && e.msg !== undefined ? e.msg : e,
+          s: s
+        };
+      }
     }
     //console.log("SS",JSON.stringify(s),ax)
     if (ax !== null) {
