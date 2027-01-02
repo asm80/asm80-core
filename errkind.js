@@ -48,3 +48,18 @@ export const rangeError = (msg) => {
   Object.defineProperty(e, "toString", { value: () => msg, enumerable: false });
   return e;
 };
+
+/**
+ * Creates the error thrown by a CPU module when a mnemonic exists only on another
+ * chip variant (for example a Z80N instruction on a plain Z80). It behaves like the old
+ * plain-string throw (stringifies to its message, `kind: "syntax"`) and carries
+ * `unavailable: true`, so `parseLine` can let a user macro of the same name win
+ * instead of failing the whole line.
+ * @param {string} msg - Error message.
+ * @returns {{ kind: "syntax", msg: string, unavailable: true }} Error object.
+ */
+export const unavailableError = (msg) => {
+  const e = { kind: "syntax", msg, unavailable: true };
+  Object.defineProperty(e, "toString", { value: () => msg, enumerable: false });
+  return e;
+};

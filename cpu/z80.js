@@ -1,4 +1,4 @@
-import { rangeError } from "../errkind.js";
+import { rangeError, unavailableError } from "../errkind.js";
 import { Z80N_MNEMONICS, parseZ80NOpcode } from "./z80n.js";
 export const Z80 = {
   endian:false,
@@ -125,8 +125,8 @@ set2: {
     if (Z80N_MNEMONICS[s.opcode]) {
       if (variant !== "z80n") {
         const cpuName = (opts && opts.assembler && opts.assembler.cpu ? opts.assembler.cpu : "z80").toUpperCase();
-        throw s.opcode + " is not available on the " + cpuName + ": Z80N instruction" +
-          (cpuName === "Z180" ? "" : ", use .cpu z80n") + " at line " + s.numline;
+        throw unavailableError(s.opcode + " is not available on the " + cpuName + ": Z80N instruction" +
+          (cpuName === "Z180" ? "" : ", use .cpu z80n") + " at line " + s.numline);
       }
       const z80n = parseZ80NOpcode(s, vars, Parser);
       if (z80n) return z80n;
