@@ -10,7 +10,7 @@ This directory contains CPU-specific modules for the ASM80 assembler. Each modul
 - **File Extension**: ".z80"
 - **Endianness**: Little endian
 - **Features**: Full Z80 instruction set including undocumented instructions, indexed addressing with IX/IY, block operations, interrupt modes
-- **Chip variants** (`.cpu <name>`, file-wide): `z80`/none = plain Z80; `z80n` = ZX Spectrum Next Z80N, a strict superset adding 29 ED-prefixed extension opcodes: `SWAPNIB`, `MIRROR A`, `TEST n`, `BSLA`/`BSRA`/`BSRL`/`BSRF`/`BRLC DE,B`, `MUL D,E`, `ADD HL|DE|BC,A`, `ADD HL|DE|BC,nn`, `PUSH nn` (big-endian), `OUTINB`, `NEXTREG n,n` / `NEXTREG n,A`, `NEXTREG A,n` (core 3.03+), `PIXELDN`, `PIXELAD`, `SETAE`, `JP (C)`, `LDIX`, `LDWS`, `LDDX`, `LDIRX`, `LDPIRX`, `LDDRX`. Plain Z80 rejects Z80N mnemonics and operand forms; Z180 does not accept `.cpu z80n`. Encodings: https://wiki.specnext.dev/Extended_Z80_instruction_set
+- **Chip variants** (`.cpu <name>`, file-wide): `z80`/none = plain Z80; `z80n` = ZX Spectrum Next Z80N, a strict superset adding 29 ED-prefixed extension opcodes: `SWAPNIB`, `MIRROR A`, `TEST n`, `BSLA`/`BSRA`/`BSRL`/`BSRF`/`BRLC DE,B`, `MUL D,E`, `ADD HL|DE|BC,A`, `ADD HL|DE|BC,nn`, `PUSH nn` (big-endian), `OUTINB`, `NEXTREG n,n` / `NEXTREG n,A`, `NEXTREG A,n` (core 3.03+), `PIXELDN`, `PIXELAD`, `SETAE`, `JP (C)`, `LDIX`, `LDWS`, `LDDX`, `LDIRX`, `LDPIRX`, `LDDRX`. Plain Z80 rejects Z80N mnemonics and operand forms (a user macro with the same name as a Z80N mnemonic still wins on plain Z80); Z180 does not accept `.cpu z80n`. Encodings: https://wiki.specnext.dev/Extended_Z80_instruction_set
 
 ### i8080.js  
 **Intel 8080/8085 Processor**

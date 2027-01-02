@@ -152,3 +152,11 @@ QUnit.test("nmos: a 65C02 instruction inside a macro body is rejected like outsi
   assert.ok(r.error && /STZ is not available on/.test(r.error.msg), r.error && r.error.msg);
   assert.equal(await bytesOf("\t.cpu 65c02\n\t.org 0x8000\nCLR\t.macro\n\tstz 0x10\n\tphx\n\t.endm\n\tCLR\n"), "64 10 DA");
 });
+
+// asm80-core#40: a user macro named like an instruction of another variant wins over the variant gate.
+QUnit.test("strict variant: user macro named like a gated 65C02 mnemonic still expands", async (assert) => {
+  const src = "\t.cpu 6502x\n\t.org 0x8000\nSTZ\t.macro\n\tnop\n\t.endm\n\tSTZ\n\trts\n";
+  assert.equal(await bytesOf(src), "EA 60");
+  const r = await build("\t.cpu 6502x\n\t.org 0x8000\n\tstz 0x10\n");
+  assert.ok(r.error && /STZ is not available on 6502x/.test(r.error.msg), "without a macro the gate still rejects");
+});

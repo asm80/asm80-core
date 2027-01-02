@@ -1,4 +1,4 @@
-import { rangeError } from "../errkind.js";
+import { rangeError, unavailableError } from "../errkind.js";
 
 /*
  * Chip variants (selected with `.cpu <name>`, see resolveVariant):
@@ -234,7 +234,7 @@ export const C6502 = {
       const why = unavailable(variant, s.opcode, mode);
       if (!why) return;
       if (variant !== "legacy") {
-        throw s.opcode + " is not available on " + VARIANT_LABEL[variant] + ": " + why + " at line " + s.numline;
+        throw unavailableError(s.opcode + " is not available on " + VARIANT_LABEL[variant] + ": " + why + " at line " + s.numline);
       }
       // Legacy: keep assembling, but a 65C02 opcode jams a real NMOS chip, so say so.
       if (!s.cpuWarning) s.cpuWarning = s.opcode + " is not available on the NMOS 6502 (" + why + ")";

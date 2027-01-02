@@ -154,3 +154,21 @@ QUnit.test("plain Z80: Z80N instruction inside a macro body is still rejected", 
   const e = await errorOf("\t.org 0x8000\nSETUP\t.macro\n\tmul d,e\n\t.endm\n\tSETUP\n");
   assert.ok(e && /MUL is not available on the Z80: Z80N instruction/.test(e.msg), e && e.msg);
 });
+
+// IDEv2 asm80-core#40: a user macro named like a Z80N-only mnemonic must keep working on plain Z80.
+QUnit.test("plain Z80: user macro named like a Z80N mnemonic still expands", async (assert) => {
+  for (const name of ["TEST", "MUL", "SWAPNIB", "NEXTREG"]) {
+    const src = "\t.org 0x8000\n" + name + "\t.macro\n\tnop\n\t.endm\n\t" + name + "\n\tret\n";
+    assert.equal(await bytesOf(src), "00 C9", name + " macro expands");
+  }
+  // a macro with parameters
+  assert.equal(await bytesOf("\t.org 0x8000\nMUL\t.macro\n\tld a,%%1\n\t.endm\n\tMUL 5\n"), "3E 05", "macro with a parameter");
+});
+
+QUnit.test("plain Z80: a Z80N mnemonic without a macro is still rejected with the variant hint", async (assert) => {
+  const e = await errorOf("\t.org 0x8000\n\tmul d,e\n");
+  assert.ok(/MUL is not available on the Z80: Z80N instruction, use \.cpu z80n/.test(e.msg), e.msg);
+  assert.equal(e.kind, "syntax");
+  const e180 = await errorOf("\t.org 0x8000\n\tmul d,e\n", "z180");
+  assert.ok(/is not available on the Z180/.test(e180.msg), e180.msg);
+});
