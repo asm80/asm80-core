@@ -145,3 +145,10 @@ QUnit.test("variant is per compile, not sticky", async (assert) => {
   assert.equal(r.error, null);
   assert.equal(r.messages.length, 1, "next compile without .cpu is legacy again (warns)");
 });
+
+// asm80-core#39: macro bodies are assembled with the file's `.cpu` variant.
+QUnit.test("nmos: a 65C02 instruction inside a macro body is rejected like outside one", async (assert) => {
+  const r = await build("\t.cpu nmos\n\t.org 0x8000\nCLR\t.macro\n\tstz 0x10\n\t.endm\n\tCLR\n");
+  assert.ok(r.error && /STZ is not available on/.test(r.error.msg), r.error && r.error.msg);
+  assert.equal(await bytesOf("\t.cpu 65c02\n\t.org 0x8000\nCLR\t.macro\n\tstz 0x10\n\tphx\n\t.endm\n\tCLR\n"), "64 10 DA");
+});

@@ -143,3 +143,14 @@ QUnit.test("sample: scaled sprite row pointer", async (assert) => {
   ].join("\n");
   assert.equal(await bytesOf(src), "11 02 01 ED 94 ED 95 ED 30 19 ED B4 C3 00 80");
 });
+
+// asm80-core#39: instructions expanded from a macro are assembled with the file's `.cpu` variant.
+QUnit.test(".cpu z80n: Z80N instructions inside a macro body", async (assert) => {
+  const src = "\t.cpu z80n\n\t.org 0x8000\nSETUP\t.macro\n\tnextreg 0x57,5\n\tmul d,e\n\t.endm\n\tSETUP\n\tnextreg 0x57,5\n\tmul d,e\n";
+  assert.equal(await bytesOf(src), "ED 91 57 05 ED 30 ED 91 57 05 ED 30");
+});
+
+QUnit.test("plain Z80: Z80N instruction inside a macro body is still rejected", async (assert) => {
+  const e = await errorOf("\t.org 0x8000\nSETUP\t.macro\n\tmul d,e\n\t.endm\n\tSETUP\n");
+  assert.ok(e && /MUL is not available on the Z80: Z80N instruction/.test(e.msg), e && e.msg);
+});
