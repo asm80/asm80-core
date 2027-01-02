@@ -473,7 +473,8 @@ export const unroll = (V, macros, uniqseed, opts) => {
       );
       preline.bytes = 0;
       //console.log("PL",preline)
-      const ng = parseLine(preline, macros, { assembler: opts.assembler });
+      // cpuVariant is file-wide (set by `.cpu` while the whole file was parsed), so macro bodies see it too
+      const ng = parseLine(preline, macros, { assembler: opts.assembler, cpuVariant: opts.cpuVariant });
 
       if (ng.macro) {
         //nested unroll
