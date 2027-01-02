@@ -1,3 +1,4 @@
+import { prepareVerify } from "./utils/verify.js";
 import { Parser } from "./expression-parser.js";
 import { errKind } from "./errkind.js";
 import { fptozx } from "./utils/fp.js";
@@ -241,6 +242,12 @@ export const pass2 = (vx, opts) => {
             s: op
           };
           //continue;
+        }
+
+        if (op.opcode === ".VERIFY") {
+          if (!opts.verifyChecks) opts.verifyChecks = [];
+          opts.verifyChecks.push(prepareVerify(op, vars));
+          continue;
         }
 
         if (op.opcode === ".ASSERT" || op.opcode === ".PRINT") {

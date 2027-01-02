@@ -309,6 +309,7 @@ const parseLineCore = (s, macros, opts = {stopFlag:null, olds:null, assembler:nu
       s.opcode === "ENDIF" ||
       s.opcode === ".ERROR" ||
       s.opcode === ".ASSERT" ||
+      s.opcode === ".VERIFY" ||
       s.opcode === ".PRINT" ||
       s.opcode === ".INCLUDE" ||
       s.opcode === ".INCBIN" ||

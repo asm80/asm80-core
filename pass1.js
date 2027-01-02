@@ -434,7 +434,7 @@ export const pass1 = async (V, vxs, opts) => {
 
 
         // Build-time diagnostics are evaluated in pass 2 (after all symbols are known)
-        if (op.opcode === ".ASSERT" || op.opcode === ".PRINT") {
+        if (op.opcode === ".ASSERT" || op.opcode === ".PRINT" || op.opcode === ".VERIFY") {
           op.bytes = 0;
           continue;
         }
