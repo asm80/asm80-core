@@ -8,6 +8,7 @@
 import { compile } from "../asm.js";
 import { objCode, linkModules } from "../objcode.js";
 import { I8080 } from "../cpu/i8080.js";
+import { Z80 } from "../cpu/z80.js";
 
 import QUnit from "qunit";
 
@@ -193,4 +194,137 @@ LXI H, ALIAS
     assert.ok(lxiIndex >= 0, "LXI H instruction found in output");
     assert.equal(allBytes[lxiIndex + 1], 0x03, "LXI H low byte = 0x03 (BSSEG base 0x8000 + offset 3)");
     assert.equal(allBytes[lxiIndex + 2], 0x80, "LXI H high byte = 0x80");
+});
+
+// Current-address EQU expressions (#34)
+const compileZ80 = async (src) => compile(src, { readFile: () => null }, { assembler: Z80 });
+
+for (const isModule of [false, true]) {
+    const mode = isModule ? "module" : "non-module";
+    const prefix = isModule ? ".pragma module\n" : "";
+
+    const lengthCases = [
+        ["$-label", ["LEN EQU $-MSG"]],
+        ["*-label", ["LEN EQU *-MSG"]],
+        ["alias of $ minus label", ["END_: EQU $", "LEN EQU END_-MSG"]],
+    ];
+    for (const [description, lines] of lengthCases) {
+        QUnit.test(mode + ": EQU with " + description + " produces an absolute length", async (assert) => {
+            const src = prefix + [
+                ...(isModule ? [".export LEN"] : []),
+                'MSG:    DB "Hi"',
+                ...lines,
+                "        LD B,LEN",
+            ].join("\n");
+            const result = await compileZ80(src);
+            assert.strictEqual(result.vars.LEN, 2);
+            assert.strictEqual(result.vars["LEN$$seg"], undefined, "length is absolute");
+            assert.deepEqual(result.dump.flatMap(d => d.lens || []), [0x48, 0x69, 0x06, 0x02]);
+            if (isModule) {
+                const obj = objCode(result.dump, result.vars, { endian: false, assembler: Z80 });
+                assert.strictEqual(obj.exports.LEN.addr, 2);
+                assert.strictEqual(obj.exports.LEN.seg, undefined, "length exports as absolute");
+            }
+        });
+    }
+
+    for (const segment of ["CSEG", "DSEG", "ESEG", "BSSEG", "ZPSEG", "HEAPSEG"]) {
+        const other = segment === "CSEG" ? "DSEG" : "CSEG";
+        const segmentSource = ".segment " + segment + "\nMSG: DS 2\n";
+
+        QUnit.test(mode + ": current-address EQU uses " + segment, async (assert) => {
+            const src = prefix + segmentSource + [
+                "LEN EQU $-MSG",
+                "STAR_LEN EQU *-MSG",
+                "REVERSE EQU MSG-$",
+                "HERE EQU $",
+                "STAR_HERE EQU *",
+                "PLUS EQU $+3",
+                "MINUS EQU $-1",
+                ...(isModule ? [".export HERE", ".export STAR_HERE", ".export PLUS", ".export MINUS"] : []),
+            ].join("\n");
+            const result = await compileZ80(src);
+            assert.strictEqual(result.vars.LEN, 2);
+            assert.strictEqual(result.vars.STAR_LEN, 2);
+            assert.strictEqual(result.vars.REVERSE, -2);
+            assert.strictEqual(result.vars["REVERSE$$seg"], undefined);
+            const expected = { HERE: 2, STAR_HERE: 2, PLUS: 5, MINUS: 1 };
+            for (const [name, value] of Object.entries(expected)) {
+                assert.strictEqual(result.vars[name], value, name + " value");
+                assert.strictEqual(result.vars[name + "$$seg"], segment, name + " segment");
+            }
+            if (isModule) {
+                const obj = objCode(result.dump, result.vars, { endian: false, assembler: Z80 });
+                for (const [name, value] of Object.entries(expected)) {
+                    assert.deepEqual(obj.exports[name], { addr: value, seg: segment }, name + " export");
+                }
+            }
+        });
+
+        for (const expr of ["$-MSG", "*-MSG", "MSG-$", "END_-MSG"]) {
+            QUnit.test(mode + ": " + other + " EQU " + expr + " rejects a label from " + segment, async (assert) => {
+                const src = prefix + segmentSource + ".segment " + other + "\nEND_: EQU $\nLEN EQU " + expr + "\n";
+                await assert.rejects(compileZ80(src), (e) => {
+                    const msg = (e && e.error && e.error.msg) || (e && e.msg) || JSON.stringify(e);
+                    return /Cannot subtract symbols from different segments/.test(msg);
+                });
+            });
+        }
+
+        if (!isModule) {
+            QUnit.test("non-module: current-address EQU inside .phase uses " + segment, async (assert) => {
+                const src = [
+                    "." + segment.toLowerCase(),
+                    ".phase 9000H",
+                    "MSG: DS 2",
+                    "LEN EQU $-MSG",
+                    "STAR_LEN EQU *-MSG",
+                    "END_: EQU $",
+                    "ALIAS_LEN EQU END_-MSG",
+                    "PLUS EQU $+3",
+                    ".dephase",
+                    "AFTER EQU $",
+                ].join("\n");
+                const result = await compileZ80(src);
+                assert.strictEqual(result.vars.LEN, 2);
+                assert.strictEqual(result.vars.STAR_LEN, 2);
+                assert.strictEqual(result.vars.ALIAS_LEN, 2);
+                assert.strictEqual(result.vars["LEN$$seg"], undefined);
+                assert.strictEqual(result.vars.END_, 0x9002);
+                assert.strictEqual(result.vars.PLUS, 0x9005);
+                assert.strictEqual(result.vars.AFTER, 2);
+                for (const name of ["END_", "PLUS", "AFTER"]) {
+                    assert.strictEqual(result.vars[name + "$$seg"], segment, name + " segment");
+                }
+            });
+        }
+    }
+}
+
+QUnit.test("non-module: current-address EQU after ORG computes an absolute length", async (assert) => {
+    const result = await compileZ80('ORG 8000H\nMSG: DB "Hi"\nLEN EQU $-MSG\n LD B,LEN');
+    assert.strictEqual(result.vars.LEN, 2);
+    assert.strictEqual(result.vars["LEN$$seg"], undefined);
+    assert.deepEqual(result.dump.flatMap(d => d.lens || []), [0x48, 0x69, 0x06, 0x02]);
+});
+
+QUnit.test("module: linked current-address EQU relocates to the exported segment", async (assert) => {
+    const src = [
+        ".pragma module",
+        ".dseg",
+        "TABLE: DB 1, 2",
+        "HERE EQU $+1",
+        "LEN EQU $-TABLE",
+        ".cseg",
+        ".export HERE",
+        "LD HL,HERE",
+    ].join("\n");
+    const result = await compileZ80(src);
+    const obj = objCode(result.dump, result.vars, { endian: false, assembler: Z80 });
+    const linked = linkModules(
+        { endian: false, segments: { CSEG: "0x0100", DSEG: "0x8000" }, vars: {} },
+        [obj],
+        []
+    );
+    assert.deepEqual(linked.dump.flatMap(s => s.lens || []), [0x21, 0x03, 0x80, 1, 2]);
 });
